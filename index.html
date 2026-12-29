@@ -863,6 +863,31 @@
     .yard-manage-group + .yard-manage-group { border-left: 0; border-top: 1px solid var(--line); }
     .yard-logistics { grid-template-columns: 1fr; }
   }
+  .village-vet { --pin-x: 48%; --pin-y: 20%; }
+  .yard-destinations { display: flex; flex-wrap: wrap; gap: 4px; }
+  .yard-destinations .button { min-height: 31px; padding: 4px 8px; font-size: .74rem; }
+  .yard-destinations .button[aria-pressed="true"] { border-color: #9aad92; background: var(--green-wash); color: var(--green-dark); }
+  .yard-logistics[data-receiving="false"] { grid-template-columns: 1fr; }
+  .truck-condition { color: var(--muted); font-size: .73rem; margin-top: 5px; }
+  .trip-timing { display: grid; gap: 3px; margin-top: 8px; }
+  .trip-timing progress { width: 100%; height: 9px; accent-color: var(--green); }
+  .trip-timing small { color: var(--green-dark); font-size: .74rem; }
+  .yard-scene[data-location="clinic"] { background-image: linear-gradient(0deg, #20352596, transparent 43%), var(--farm-map); }
+  .yard-scene[data-location="road"] { background-image: var(--village-map); }
+  .yard-scene[data-location="road"] #yard-canvas { cursor: default; }
+  .road-fallback { position: absolute; inset: 0; overflow: hidden; background: var(--village-map) 50% 44% / auto 116%; }
+  .road-track { position: absolute; inset: 63% -25% 0; transform: skewX(-22deg); background: repeating-linear-gradient(90deg,#b58a53 0 66px,#ac804c 68px 106px); animation: road-scroll .71s linear infinite; border-top: 4px solid #d3a975; }
+  .road-truck { position: absolute; left: 50%; top: 70%; width: clamp(145px,33%,270px); height: 37px; transform: translate(-50%,-50%); border-radius: 4px; background: #745434; border-bottom: 6px solid #3c3428; animation: road-bounce .42s ease-in-out infinite alternate; }
+  .road-fallback[data-direction="farm"] .road-truck { scale: -1 1; }
+  .road-truck i { position: absolute; width: 29px; height: 29px; bottom: -17px; left: 13%; border: 4px solid #302823; border-radius: 50%; background: #82786a; }
+  .road-truck i:last-child { left: 75%; }
+  .road-cab { position: absolute; inset: -26px 0 0 auto; width: 30%; background: #316b61; border-radius: 7px 11px 1px 0; border: 2px solid #244e4a; border-bottom: 0; }
+  .road-cab::before { content: ""; position: absolute; inset: 7px 7px auto; height: 15px; border-radius: 3px; background: #b6d4d5; }
+  .road-cargo { position: absolute; left: 0; right: 29%; bottom: 19px; display: flex; justify-content: center; align-items: end; height: 56px; }
+  .road-cargo .animal-art { width: min(62px,40%); position: relative; filter: drop-shadow(0 2px 3px #3723189d); }
+  .road-cargo::after { content: ""; position: absolute; inset: 56% 0 0; border: 3px solid #b38a57; background: repeating-linear-gradient(#845b3ab0 0 3px,transparent 4px 10px); }
+  @keyframes road-scroll { to { background-position-x: -106px; } }
+  @keyframes road-bounce { to { transform: translate(-50%,-56%) rotate(.7deg); } }
 </style>
 </head>
 <body>
@@ -929,6 +954,7 @@
       <button class="map-pin village-hut" type="button" id="village-hut"><span>Auction hut</span></button>
       <button class="map-pin village-shed" type="button" id="village-shed"><span>My shed</span></button>
       <button class="map-pin village-fields" type="button" id="village-fields"><span>Feed fields</span></button>
+      <button class="map-pin village-vet" type="button" id="village-vet"><span>Vet clinic</span></button>
       <button class="map-pin village-wash" type="button" id="village-wash"><span>Wash pens</span></button>
     </div>
   </section>
@@ -1044,17 +1070,24 @@
     <section class="panel yard-operations" id="yard-operations" aria-labelledby="yard-title">
       <header class="panel-head">
         <div class="section-title"><svg class="icon" aria-hidden="true"><use href="#i-barn"></use></svg><h2 id="yard-title" tabindex="-1">Agro yard</h2></div>
-        <span class="labels" id="yard-tier"></span>
+        <div class="yard-destinations" aria-label="Yard destinations">
+          <button type="button" class="button plain" id="view-farm-yard" aria-pressed="true">Farmyard</button>
+          <button type="button" class="button plain" id="view-clinic" aria-pressed="false">Vet clinic</button>
+        </div>
       </header>
       <div class="yard-layout">
-        <div class="yard-scene">
+        <div class="yard-scene" id="yard-scene">
+          <div class="road-fallback" id="road-fallback" aria-hidden="true" hidden>
+            <div class="road-track"></div>
+            <div class="road-truck"><div class="road-cargo" id="road-cargo"></div><div class="road-cab"></div><i></i><i></i></div>
+          </div>
           <canvas id="yard-canvas" aria-label="3D agro yard. Drag or use left and right arrow keys to rotate." tabindex="0" hidden></canvas>
           <div class="yard-canvas-caption"><span id="yard-render-label">Farmyard view</span><button type="button" class="button plain" id="yard-reset" hidden>Reset view</button></div>
           <span id="yard-scene-activity" class="yard-scene-activity" hidden></span>
         </div>
-        <div class="yard-management">
+        <div class="yard-management" id="farm-management">
           <div class="yard-manage-group">
-            <div class="yard-manage-heading"><h3>Shed</h3><span id="shed-occupancy"></span></div>
+            <div class="yard-manage-heading"><h3 id="yard-tier">Shed</h3><span id="shed-occupancy"></span></div>
             <div class="yard-meter"><span>Roof</span><meter min="0" max="100" low="43" optimum="100" id="roof-meter">100%</meter><strong id="roof-condition"></strong></div>
             <div class="yard-meter"><span>Cleanliness</span><meter min="0" max="100" low="45" optimum="100" id="shed-meter">100%</meter><strong id="shed-condition"></strong></div>
             <div class="yard-actions" id="shed-actions"></div>
@@ -1065,17 +1098,31 @@
             <div class="yard-actions" id="worker-actions"></div>
           </div>
         </div>
+        <div class="yard-management clinic-management" id="clinic-management" hidden>
+          <div class="yard-manage-group">
+            <div class="yard-manage-heading"><h3>Dr. Farhana</h3><span>Veterinarian</span></div>
+            <p id="clinic-instructions"></p>
+          </div>
+          <div class="yard-manage-group">
+            <div class="yard-manage-heading"><h3>Clinic stalls</h3><span class="inventory-count" id="clinic-count"></span></div>
+            <ul class="list yard-stock" id="clinic-stock"></ul>
+          </div>
+        </div>
       </div>
       <div class="yard-logistics">
         <div><h3>Livestock truck <span class="inventory-count" id="truck-load"></span></h3>
+          <p class="truck-condition" id="truck-condition"></p>
           <ul class="list yard-stock" id="truck-stock"></ul>
           <div class="truck-picker" id="truck-picker" hidden>
             <label class="sr-only" for="truck-source">Animal to load</label>
             <select id="truck-source"></select>
             <button type="button" class="button forest" id="truck-load-button">Load truck</button>
           </div>
+          <div class="yard-actions" id="truck-actions"></div>
+          <div class="trip-timing" id="trip-timing" hidden><progress id="trip-progress" max="1" value="0" aria-label="Clinic drive progress"></progress><small id="trip-status"></small></div>
+          <p class="truck-condition" id="truck-note"></p>
         </div>
-        <div><h3>Receiving yard <span class="inventory-count" id="receiving-count"></span></h3><ul class="list yard-stock" id="receiving-stock"></ul></div>
+        <div id="receiving-panel"><h3>Receiving yard <span class="inventory-count" id="receiving-count"></span></h3><ul class="list yard-stock" id="receiving-stock"></ul></div>
       </div>
       <p id="yard-feedback" class="yard-feedback" role="status"></p>
     </section>
@@ -1161,6 +1208,7 @@
     <p><strong>Bid in taka.</strong> The hut has one ring. Requests for other animals wait until it clears. Every accepted bid restarts the five-second clock, and the winner's animal moves to their farm.</p>
     <p><strong>Run your agro.</strong> Chop grass, plant grain, and care for each animal once per game day. Set an asking price and bargain with customers, AI agros, or other local players.</p>
     <p><strong>Manage the yard.</strong> Buy a shed to open more pens. Repair the roof, keep the shed clean, hire a rakhal to help with daily care, and load or unload animals at the truck.</p>
+    <p><strong>See the vet.</strong> Load a sick animal, drive to the clinic, unload it for treatment, then load it for the return. Each drive has a fare. Minor scratches can be repaired in the farmyard.</p>
     <p><strong>Watch the calendar.</strong> Opening the next auction advances a day. From 7 May through Eid on 17 May 2027, daily market prices can move up or down by up to 20% of base. The Bangladesh date depends on moon sighting.</p>
     <p><strong>Play with friends.</strong> Add up to two players on this device. Use the bidder switcher or the keyboard shortcuts shown by each player’s name. The three AI rivals still bid.</p>
   </div>
@@ -1846,8 +1894,12 @@
     shape("sphere",coat,tip,[.09,.15,.09],0,0,tint);
   }
 
-  function vehicle(builder, loaded) {
-    const M = MAT, {part,bar} = builder;
+  function vehicle(builder, loaded, scratches = 0, driving) {
+    const M = MAT;
+    const point = driving ? position => posePoint(driving,position) : position => position;
+    const part = (shape,material,position,size,yaw = 0,pitch = 0,roll = 0,tint) =>
+      builder.part(shape,material,point(position),size,yaw+(driving?.yaw || 0),pitch,roll,tint);
+    const bar = (material,a,b,width,shape,tint) => builder.bar(material,point(a),point(b),width,shape,tint);
     const x = 5.42, z = 2.05;
     part("box",M.black,[x,.68,z],[4.60,.35,1.44]);
     part("box",M.truck,[x+1.46,1.38,z],[1.44,1.38,1.76]);
@@ -1865,16 +1917,33 @@
       for (const dx of [-1.56,1.55]) {
         part("pipe",M.black,[x+dx,.51,z+side*.88],[1.02,.38,1.02],0,Math.PI/2);
         part("pipe",M.roof,[x+dx,.51,z+side*1.087],[.48,.045,.48],0,Math.PI/2);
+        const angle = driving ? driving.time * 17 : 0;
+        for (let stud=0;stud<5;stud++) {
+          const spoke = angle + TAU*stud/5;
+          part("sphere",M.horn,[x+dx+Math.cos(spoke)*.145,.51+Math.sin(spoke)*.145,z+side*1.114],
+            [.043,.043,.032]);
+        }
       }
       part("box",M.lamp,[x+2.447,1.,z+side*.59],[.075,.21,.26]);
       part("box",M.rust,[x-2.36,.92,z+side*.55],[.11,.16,.21]);
     }
-    const rampEnd = [x-3.71,.11,z];
-    const rampTop = [x-2.35,.94,z];
-    part("box",M.wood,lerp(rampEnd,rampTop,.5),[Math.hypot(1.36,.83),.12,1.30],0,0,Math.atan2(.83,1.36));
-    for (let i=0;i<6;i++) {
-      const point=lerp(rampEnd,rampTop,i/6);
-      part("box",M.straw,[point[0],point[1]+.038,point[2]],[.065,.07,1.30]);
+    if (driving) {
+      part("box",M.wood,[x-2.36,1.50,z],[.105,1.05,1.67]);
+      for (const y of [1.31,1.83]) part("box",M.roof,[x-2.42,y,z],[.08,.068,1.63]);
+    } else {
+      const rampEnd = [x-3.71,.11,z];
+      const rampTop = [x-2.35,.94,z];
+      part("box",M.wood,lerp(rampEnd,rampTop,.5),[Math.hypot(1.36,.83),.12,1.30],0,0,Math.atan2(.83,1.36));
+      for (let i=0;i<6;i++) {
+        const point=lerp(rampEnd,rampTop,i/6);
+        part("box",M.straw,[point[0],point[1]+.038,point[2]],[.065,.07,1.30]);
+      }
+    }
+    for (let i=0;i<Math.min(4,scratches);i++) {
+      const side = i % 2 ? -1 : 1;
+      const h = 1.20 + .066*i;
+      bar(M.horn,[x+1.64-i*.08,h,z+side*.891],[x+1.97-i*.05,h-.036,z+side*.893],.023);
+      bar(M.roof,[x+1.71-i*.08,h-.064,z+side*.891],[x+1.93-i*.05,h-.119,z+side*.893],.015);
     }
     if (loaded) part("sphere", M.lamp, [x+1.12,2.23,z],[.15,.17,.15]);
   }
@@ -1898,13 +1967,152 @@
     }
   }
 
-  function movingProps(scene,time,activity) {
+  function makeClinic() {
+    const scene = builder();
+    const { part, bar } = scene;
+    const M = MAT;
+    part("box",M.turf,[0,-.52,-5],[90,.74,86],0,0,0,[.88,1.10,.78]);
+    part("box",M.earth,[0,-.34,0],[25,.62,23]);
+    part("box",M.gravel,[3.62,-.026,2.9],[12.8,.09,4.2]);
+    part("box",M.brick,[-3.3,.10,-1.33],[8.2,.23,5.0]);
+    part("box",M.white,[-3.3,1.38,-3.55],[8.00,2.57,.26],0,0,0,[1.12,1.11,.97]);
+    for (const x of [-7.25,.62]) part("box",M.white,[x,1.37,-1.33],[.25,2.54,4.39],0,0,0,[1.11,1.09,.94]);
+    part("box",M.white,[-4.58,1.44,.82],[5.31,2.63,.24],0,0,0,[1.11,1.10,.94]);
+    part("box",M.truck,[-5.38,1.24,.97],[1.16,2.08,.09]);
+    part("box",M.glass,[-3.46,1.54,.969],[1.02,.91,.09]);
+    bar(M.white,[-3.46,1.08,1.03],[-3.46,2.,1.03],.062,"box");
+    bar(M.white,[-4.0,1.54,1.03],[-2.92,1.54,1.03],.062,"box");
+    part("box",M.truck,[-6.52,1.55,.984],[.78,.78,.09]);
+    part("box",M.white,[-6.52,1.55,1.04],[.15,.43,.08]);
+    part("box",M.white,[-6.52,1.55,1.04],[.43,.15,.08]);
+    const roofCenter = -1.35, run = 2.75, rise = .86;
+    for (const slope of [-1,1]) {
+      part("box",M.roof,[-3.3,2.62+rise*.5,roofCenter+slope*run*.5],
+        [8.54,.17,Math.hypot(run,rise)],0,slope*Math.atan2(rise,run));
+      for (let rib=0;rib<36;rib++) {
+        const x = -7.44+rib*.235;
+        bar(M.roof,[x,2.72+rise,roofCenter],[x,2.72,roofCenter+slope*run],.064);
+      }
+    }
+    part("box",M.truck,[-.38,2.52,1.81],[2.45,.13,2.12],0,-.08);
+    for (const x of [-1.49,.58]) bar(M.bamboo,[x,0,2.79],[x,2.49,2.79],.15);
+    for (const x of [-7.0,-5.03,-3.01,-1.06]) {
+      bar(M.bamboo,[x,.04,3. ],[x,1.12,3.],.112);
+      for (const y of [.56,.94]) bar(M.bamboo,[x,y,1.07],[x,y,3.],.09);
+    }
+    for (const x of [-6.69,-4.72,-2.70]) {
+      part("box",M.straw,[x+.33,-.012,1.87],[1.55,.08,1.67]);
+      part("box",M.wood,[x+.33,.22,2.77],[1.28,.27,.32]);
+    }
+    part("sphere",M.lamp,[-3.85,2.42,2.25],[.20,.29,.20]);
+    part("box",M.brick,[.48,.069,3.51],[1.94,.14,.54]);
+    for (let i=0;i<19;i++) {
+      const x = -13.2 + i * 1.78, z = -8.7 + Math.sin(i*4.7) * 2.1;
+      const height = 2.31 + (i%5)*.47;
+      bar(M.wood,[x,0,z],[x+.17,height,z],.18,"taper");
+      for (const dir of [-1,1]) part("sphere",M.leaf,[x+dir*.38,height,z],
+        [1.67,1.46+(i%3)*.16,1.73],i,0,0,[.76+(i%4)*.08,1.08,.84]);
+    }
+    for (const x of [-10.2,-9.6,1.95,2.61,8.9,9.4,10.1]) {
+      part("sphere",M.leaf,[x,.16,-3.2+(x%1)],[.56,.45,.60],x);
+    }
+    return scene;
+  }
+
+  function makeRoad() {
+    const scene = builder();
+    const {part,bar} = scene;
+    const M = MAT;
+    part("box",M.turf,[0,-.44,-3],[105,.72,57],0,0,0,[.85,1.08,.76]);
+    part("box",M.earth,[0,-.10,2.05],[86,.20,5.02]);
+    for (const z of [-.26,4.38]) part("box",M.gravel,[0,-.024,z],[85,.075,.33]);
+    for (let i=-18;i<=18;i++) {
+      const x = i*2.3;
+      if (i%2===0) part("box",M.rice,[x,-.10,-3.45],[2.15,.13,4.08],0,0,0,[1.01,1.06,.86]);
+      for (let row=0;row<6;row++) {
+        const h = .29+.08*Math.sin(i*3.+row);
+        part("taper",M.rice,[x+(row%3-1)*.63,h*.42,-2.15-Math.floor(row/3)*.71],[.16,h,.17],0,.25,.2);
+      }
+      if ((i+21)%3===0) {
+        const z = -7.1 + .86*Math.cos(i), h = 3.07 + Math.sin(i*.31)*.66;
+        bar(M.wood,[x,0,z],[x+.15,h,z],.17,"taper");
+        for (const dir of [-1,1]) part("sphere",M.leaf,[x+dir*.34,h,z-.14*dir],
+          [1.84,1.47,1.81],i,0,0,[.90,1.04,.83]);
+      }
+      if ((i+24)%4===0) {
+        const z = -.38;
+        bar(M.bamboo,[x,0,z],[x,1.04,z],.12);
+        bar(M.bamboo,[x,.61,z],[x+2.3,.61,z],.087);
+        bar(M.bamboo,[x+2.3,0,z],[x+2.3,.88,z],.10);
+      }
+      part("sphere",M.leaf,[x+.12,.15,5.23+(i%3)*.2],[.49,.40,.57],i);
+    }
+    for (const x of [-14.8,8.8,22.8]) {
+      part("box",M.brick,[x,.61,-9.5],[2.7,1.20,1.88]);
+      part("box",M.roof,[x,1.38,-9.04],[2.91,.10,1.10],0,.36);
+      part("box",M.roof,[x,1.38,-9.96],[2.91,.10,1.10],0,-.36);
+      part("box",M.wood,[x-.22,.62,-8.54],[.48,.90,.10]);
+    }
+    return scene;
+  }
+
+  function attendingVet(builder,time,working) {
+    const {shape,bar} = modelAt(builder,[-1.2,0,2.05],-.8,1.03);
+    const M = MAT;
+    for (const x of [-.11,.11]) {
+      bar(M.cloth,[x,.79,0],[x,.07,0],.15);
+      shape("box",M.black,[x,.071,.06],[.16,.09,.23]);
+    }
+    shape("taper",M.white,[0,.93,0],[.49,.86,.34],0,Math.PI);
+    shape("sphere",M.cloth,[0,1.42,-.046],[.34,.48,.35],0,0,[.86,.96,1.09]);
+    shape("sphere",M.skin,[0,1.46,.087],[.237,.30,.19]);
+    shape("box",M.rust,[.108,1.14,.173],[.074,.082,.038]);
+    for (const side of [-1,1]) {
+      const sway = working ? Math.sin(time*6)*.10 : 0;
+      bar(M.white,[side*.197,1.18,.02],[side*.26,.94,.12+sway],.13);
+      shape("sphere",M.skin,[side*.26,.93,.124+sway],[.092,.13,.086]);
+    }
+  }
+
+  function roadPose(scene, progress) {
+    const outbound = scene.trip.to === "clinic";
+    return { position: [(outbound ? -1 : 1)*(9.7-19.4*progress),0,2.05], yaw: outbound ? 0 : Math.PI };
+  }
+
+  function posePoint(pose, position) {
+    const x = position[0]-5.42, y = position[1], z = position[2]-2.05;
+    const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw);
+    return add(pose.position,[x*c+z*s,y,-x*s+z*c]);
+  }
+
+  function roadProps(scene,time,progress) {
+    const b = builder();
+    const pose = roadPose(scene,progress);
+    vehicle(b,scene.truck.length,scene.scratches,{ ...pose, time });
+    scene.truck.forEach((breed,index)=>{
+      const position = posePoint(pose,[3.7+index*.94,1.01+Math.sin(time*11+index)*.027,2.10]);
+      livestock(b,breed,position,pose.yaw-1.58,.69);
+    });
+    for (let i=0;i<8;i++) {
+      const dust = (time*1.72 + i/8) % 1;
+      const point = posePoint(pose,[3.1-dust*2.1,.12+dust*.36,2.05+(i%2 ? .72 : -.67)+dust*.25]);
+      b.part("sphere",MAT.straw,point,[.09+dust*.27,.08+dust*.18,.11+dust*.27],
+        i,0,0,[.78,.76,.65]);
+    }
+    return b;
+  }
+
+  function movingProps(scene,time,activity,progress) {
+    if (scene.place === "road") return roadProps(scene,time,progress);
     const b = builder(), {part} = b;
     const transfer = activity?.transfer;
-    const positions = { pen: [-2.7,0,1.42], receiving: [-6.4,0,4.65], truck: [4.37,.99,2.05] };
-    const collections = [
-      ["pen",scene.pens,10],["receiving",scene.waiting,4],["truck",scene.truck,3]
-    ];
+    const positions = {
+      pen: [-2.7,0,1.42], receiving: [-6.4,0,4.65], truck: [4.37,.99,2.05], clinic: [-2.72,0,2.4]
+    };
+    const atClinic = scene.place === "clinic";
+    const collections = atClinic ? [["clinic",scene.patients,3]] :
+      [["pen",scene.pens,10],["receiving",scene.waiting,4]];
+    if (scene.truckHere) collections.push(["truck",scene.truck,3]);
     for (const [location,herd,limit] of collections) {
       const displaying = herd.slice(0,limit);
       if (transfer && transfer.to === location) {
@@ -1918,6 +2126,8 @@
           livestock(b,breed,[-4.25+((i%5)-2)*space,.05, i<5 ? 1.01 : -1.31],1.33 + yawn,.83);
         } else if (location === "receiving") {
           livestock(b,breed,[-7.33+(i%2)*1.34,0,4.37+Math.floor(i/2)*1.25],.25+yawn,.76);
+        } else if (location === "clinic") {
+          livestock(b,breed,[-6.22+i*1.94,.04,1.78],.39+yawn,.81);
         } else {
           livestock(b,breed,[3.7+i*.95,1.01,2.10],-1.58,.68);
         }
@@ -1940,7 +2150,8 @@
           [.08+ripple*.07,.075,.09],i,0,0,[.88,.82,.73]);
       }
     }
-    if (scene.worker) rakhal(b,time,activity?.action);
+    if (atClinic) attendingVet(b,time,activity?.action === "treat");
+    else if (scene.worker) rakhal(b,time,activity?.action);
     return b;
   }
 
@@ -2114,8 +2325,8 @@
       gl.bindTexture(gl.TEXTURE_2D,texture);
     }
 
-    function loadInstances(time,activity) {
-      const moving = movingProps(scene,time,activity);
+    function loadInstances(time,activity,progress) {
+      const moving = movingProps(scene,time,activity,progress);
       for (const [name,mesh] of Object.entries(meshes)) {
         const fixed = environment.groups[name], animated = moving.groups[name];
         const data = new Float32Array(fixed.length+animated.length);
@@ -2198,13 +2409,18 @@
         if (activity.progress >= 1) activity = undefined;
       }
       const aspect = canvas.width / canvas.height;
-      const zoom = aspect < 1.65 ? 23.5 : 21;
-      const target = [-.45,.82,.4];
-      const eye = add(target,[Math.sin(yaw)*Math.cos(pitch)*zoom, Math.sin(pitch)*zoom, Math.cos(yaw)*Math.cos(pitch)*zoom]);
+      const onRoad = scene.place === "road";
+      const roadProgress = onRoad ? (reduceMotion ? .49 : clamp((now - scene.trip.start) / scene.trip.duration,0,1)) : 0;
+      const zoom = onRoad ? (aspect < 1.55 ? 14.8 : 12.6) : aspect < 1.65 ? 23.5 : 21;
+      const target = onRoad ? add(roadPose(scene,roadProgress).position,[.16,.9,0]) : [-.45,.82,.4];
+      const driveYaw = scene.trip?.to === "farm" ? -.51 : .44;
+      const cameraYaw = onRoad ? driveYaw : yaw;
+      const elevation = onRoad ? .28 : pitch;
+      const eye = add(target,[Math.sin(cameraYaw)*Math.cos(elevation)*zoom, Math.sin(elevation)*zoom, Math.cos(cameraYaw)*Math.cos(elevation)*zoom]);
       const view = lookAt(eye,target);
       const projection = perspective(aspect,.70,.2,79);
       const viewProjection = multiply(projection,view);
-      loadInstances(time,activity);
+      loadInstances(time,activity,roadProgress);
 
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
@@ -2236,7 +2452,7 @@
       gl.uniform3fv(fu.camera,eye);
       gl.drawArrays(gl.TRIANGLES,0,3);
       canvas.dataset.rendering = hdr ? "webgl2-hdr" : "webgl2";
-      if (!reduceMotion || activity) schedule();
+      if (!reduceMotion || activity || scene.trip) schedule();
     }
 
     function schedule() {
@@ -2256,7 +2472,7 @@
       showIllustration();
     });
     canvas.addEventListener("pointerdown",event => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || scene?.place === "road") return;
       drag = { id:event.pointerId, x:event.clientX, y:event.clientY };
       canvas.setPointerCapture(event.pointerId);
     });
@@ -2272,7 +2488,7 @@
     canvas.addEventListener("keydown",event => {
       const axes = { ArrowLeft:[.13,0], ArrowRight:[-.13,0], ArrowUp:[0,.045], ArrowDown:[0,-.045] };
       const step = axes[event.key];
-      if (!step) return;
+      if (!step || scene?.place === "road") return;
       event.preventDefault();
       yaw += step[0];
       pitch = clamp(pitch+step[1],.16,.77);
@@ -2281,12 +2497,16 @@
 
     return {
       update(next) {
-        const changed = !scene || next.level !== scene.level || next.roof !== scene.roof ||
-          next.dirt !== scene.dirt || next.truck.length !== scene.truck.length;
+        const moved = scene?.place !== next.place;
+        const changed = moved || next.level !== scene.level || next.roof !== scene.roof ||
+          next.dirt !== scene.dirt || next.truck.length !== scene.truck.length ||
+          next.truckHere !== scene.truckHere || next.scratches !== scene.scratches;
         scene = next;
+        if (moved) activity = undefined;
         if (changed) {
-          environment = makeLandscape(scene);
-          vehicle(environment,scene.truck.length);
+          const buildWorld = scene.place === "clinic" ? makeClinic : scene.place === "road" ? makeRoad : makeLandscape;
+          environment = buildWorld(scene);
+          if (scene.truckHere && scene.place !== "road") vehicle(environment,scene.truck.length,scene.scratches);
         }
         schedule();
       },
@@ -2405,7 +2625,7 @@ function ageLabel(months) {
   return [years ? years + "y" : "", months % 12 ? months % 12 + "mo" : ""].filter(Boolean).join(" ");
 }
 
-function createLot(breed, index) {
+function createLot(breed, index, clinicCandidate = false) {
   const weight = integer(...breed.weight);
   const threshold = ageMinimums[breed.species].months;
   const maxAge = breed.species === "camel" ? 106 : breed.species === "cattle" ? 54 : 37;
@@ -2421,6 +2641,7 @@ function createLot(breed, index) {
     issues.add(pick(possibleIssues));
     if (healthRoll < .09) issues.add(pick(possibleIssues));
   }
+  if (clinicCandidate) issues.add(0);
   if (issues.has(4) && Math.random() < .6) issues.add(5);
   const health = Math.max(1, integer(4, 5) - issues.size - (issues.has(0) ? 1 : 0));
   const gradeRoll = Math.random();
@@ -2428,9 +2649,15 @@ function createLot(breed, index) {
   const penalty = [...issues].reduce((sum, issue) => sum + inspectionChecks[issue].penalty, agePasses ? 0 : .15);
   const cleanValue = meatBaseValue(breed, weight) * gradeFactors[grade] * (.72 + health * .056);
   const appraisal = cleanValue * Math.max(.42, 1 - penalty);
+  const priceRoll = random(.91, 1.09);
+  const recoveredHealth = issues.has(0) ? Math.min(5, health + 2) : health;
+  const recoveryFactor = issues.has(0)
+    ? (.72 + recoveredHealth * .056) / (.72 + health * .056) *
+      Math.max(.42, 1 - penalty + inspectionChecks[0].penalty) / Math.max(.42, 1 - penalty) : 1;
   return {
     breed, index, age, weight, matureSheep, agePasses, hornless, issues, health, grade, appraisal,
-    value: roundTo(appraisal * random(.91, 1.09), 250),
+    value: roundTo(appraisal * priceRoll, 250),
+    recoveredValue: roundTo(appraisal * priceRoll * recoveryFactor, 250), recoveredHealth,
     customerInterest: random(.935, 1.07),
     opening: Math.max(1000, roundTo(cleanValue * .40, 250)),
     checked: new Set(), status: "available", checkUntil: null, inspectionTimer: 0, soldTo: null
@@ -2450,7 +2677,7 @@ function deck() {
   const localCattle = pick([breeds[0], breeds[2], breeds[6], breeds[8]]);
   const extras = Math.random() < .24 ? [breeds[9]] : [pick([breeds[0], breeds[2], breeds[3], breeds[7], breeds[8]])];
   return [localCattle, ...shuffle(breeds.filter(breed => breed !== localCattle && breed !== breeds[9]).concat(extras))]
-    .map(createLot);
+    .map((breed, index) => createLot(breed, index, index === 0));
 }
 
 // Rival caps and reaction speeds
@@ -2494,13 +2721,19 @@ function initGame() {
   $("deal-banner").hidden = true;
   $("yard-scene-activity").hidden = true;
   setText("yard-feedback", "");
-  if (state) for (const animal of state.lots) clearTimeout(animal.inspectionTimer);
+  if (state) {
+    for (const animal of state.lots) clearTimeout(animal.inspectionTimer);
+    for (const player of state.people) clearTimeout(player.yard.tripTimer);
+  }
   inspectionView = null;
   const people = humanNames.slice(0, humanCount).map((name, index) => ({
     id: "human-" + index, name, shortName: "P" + (index + 1), humanIndex: index,
     budget: STARTING_CASH, cash: STARTING_CASH, herd: [], purchases: [],
     supplies: { grass: 0, grain: 0, cutDay: null, grainReady: null }, cropSpent: 0,
-    yard: { level: 0, roof: 100, dirt: 0, worker: null, investment: 0, repairs: 0, cleaning: 0, wages: 0 }
+    yard: {
+      level: 0, roof: 100, dirt: 0, worker: null, investment: 0, repairs: 0, cleaning: 0, wages: 0,
+      truckPlace: "farm", view: "farm", trip: null, tripTimer: 0, tripReport: "", scratches: 0, fuel: 0, bodywork: 0
+    }
   }));
   const rivals = rivalProfiles.map((profile, index) => ({
     ...profile, id: "ai-" + index, cash: profile.budget, herd: [], purchases: []
@@ -2757,13 +2990,18 @@ function cashAvailable(player) {
 
 function livestockValue(holding, day) {
   const weightFactor = holding.weight / holding.lot.weight;
-  return Math.max(250, Math.round(holding.lot.value * weightFactor * marketFactor(day)));
+  const base = holding.ill ? holding.lot.value : holding.lot.recoveredValue;
+  return Math.max(250, Math.round(base * weightFactor * marketFactor(day)));
 }
+
+const holdingHealth = holding => holding.ill ? holding.lot.health : holding.lot.recoveredHealth;
+const healthNote = holding => holding.ill ? " · General illness" : holding.treatedDay !== null ? " · Treated" : "";
 
 function acquireLivestock(owner, animal, price, source, condition) {
   const holding = {
     id: ++state.nextHolding, lot: animal, paid: price, source, boughtDay: state.day,
     weight: condition?.weight ?? animal.weight,
+    ill: condition?.ill ?? animal.issues.has(0), treatedDay: condition?.treatedDay ?? null, vetCost: 0,
     fedDay: condition?.fedDay ?? null, cleanedDay: condition?.cleanedDay ?? null,
     feedDays: 0, cleanDays: 0, feedCost: 0, cleaningCost: 0, sale: null,
     location: !owner.yard || residents(owner).length < shedCapacity(owner) ? "pen" : "receiving"
@@ -2786,13 +3024,13 @@ function careQuote(holding, action, supplies, yard) {
   const grain = grass && supplies.grain > 0 ? 1 : 0;
   const shelter = yard && holding.location === "pen"
     ? (yard.level && yard.roof < 45 ? .86 : 1) * (yard.dirt >= 60 ? .9 : 1) : 1;
-  const gain = isFeed ? Math.max(.1, roundTo(profile.dailyGrowth * shelter * (.65 + .07 * holding.lot.health + (grain ? .14 : 0)), .1)) : 0;
+  const gain = isFeed ? Math.max(.1, roundTo(profile.dailyGrowth * shelter * (.65 + .07 * holdingHealth(holding) + (grain ? .14 : 0)), .1)) : 0;
   const cost = isFeed ? grass ? 0 : Math.max(20, roundTo(holding.weight * profile.feedPerKg, 5)) : profile.cleaning;
   return { done, gain, cost, grass, grain };
 }
 
 function careFor(owner, holding, action) {
-  if (state.phase === "finished" || !owner.herd.includes(holding) || holding.location === "truck" ||
+  if (state.phase === "finished" || !owner.herd.includes(holding) || ["truck", "clinic"].includes(holding.location) ||
       !["feed", "clean"].includes(action)) return false;
   const option = careQuote(holding, action, owner.supplies, owner.yard);
   if (option.done || option.cost > cashAvailable(owner)) return false;
@@ -2831,7 +3069,113 @@ const truckResidents = player => player.herd.filter(holding => holding.location 
 const receiving = player => player.herd.filter(holding => holding.location === "receiving");
 const roofRepairCost = yard => 1500 + (100 - yard.roof) * 120;
 const shedCleaningCost = player => 160 + residents(player).length * 45;
-const yardCosts = player => player.yard ? player.yard.investment + player.yard.repairs + player.yard.cleaning + player.yard.wages : 0;
+const yardCosts = player => player.yard ? player.yard.investment + player.yard.repairs + player.yard.cleaning + player.yard.wages + player.yard.fuel + player.yard.bodywork : 0;
+
+// Veterinary care and paid truck journeys
+const DRIVE_FARE = 850;
+const DRIVE_DURATION = 4500;
+const SCRATCH_CHANCE = .25;
+const SCRATCH_REPAIR = 500;
+const VET_FEES = { cattle: 2400, goat: 1200, sheep: 1200, camel: 3400 };
+const clinicResidents = player => player.herd.filter(holding => holding.location === "clinic");
+const parkedAt = (yard, place) => !yard.trip && yard.truckPlace === place;
+const vetFee = holding => VET_FEES[holding.lot.breed.species];
+const scratchCost = yard => yard.scratches * SCRATCH_REPAIR;
+const tripDestination = yard => yard.truckPlace === "farm" ? "clinic" : "farm";
+const placeName = place => place === "clinic" ? "the veterinary clinic" : "the agro yard";
+
+function holdingIsHome(owner, holding) {
+  return holding.location !== "clinic" && (holding.location !== "truck" || !owner.yard || parkedAt(owner.yard, "farm"));
+}
+
+function canDrive(player) {
+  const { yard } = player;
+  if (state.phase === "finished" || yard.trip || cashAvailable(player) < DRIVE_FARE) return false;
+  return yard.truckPlace === "farm" ? truckResidents(player).length > 0 : clinicResidents(player).length === 0;
+}
+
+function driveTruck() {
+  const player = activePlayer();
+  const { yard } = player;
+  if (!canDrive(player) || !payYard(player, "fuel", DRIVE_FARE)) return;
+  const game = state;
+  const trip = { from: yard.truckPlace, to: tripDestination(yard), start: performance.now(), duration: DRIVE_DURATION };
+  yard.trip = trip;
+  const cargo = truckResidents(player).length;
+  const message = "Driving to " + placeName(trip.to) + " with " + cargo + (cargo === 1 ? " animal" : " animals") +
+    " · " + money(DRIVE_FARE) + " fare.";
+  refreshRoom();
+  showYardActivity(message, "drive");
+  announce(message);
+  yard.tripTimer = setTimeout(() => finishDrive(game, player, trip), DRIVE_DURATION);
+}
+
+function finishDrive(game, player, trip) {
+  const yard = player.yard;
+  if (state !== game || yard.trip !== trip) return;
+  yard.trip = null;
+  yard.tripTimer = 0;
+  yard.truckPlace = trip.to;
+  yard.view = trip.to;
+  const scratched = Math.random() < SCRATCH_CHANCE;
+  if (scratched) yard.scratches++;
+  const message = "Arrived at " + placeName(trip.to) + "." +
+    (scratched ? " The truck picked up a minor scratch." : "");
+  yard.tripReport = message;
+  refreshRoom();
+  if (player === activePlayer()) {
+    if (state.area === "farm") showYardActivity(message, scratched ? "scratch" : "arrival");
+  }
+  announce(player.name + ": " + message);
+}
+
+function treatAnimal(owner, holding) {
+  if (state.phase === "finished" || !owner.herd.includes(holding) || holding.location !== "clinic" ||
+      !holding.ill || !parkedAt(owner.yard, "clinic")) return;
+  const fee = vetFee(holding);
+  if (fee > cashAvailable(owner)) return;
+  owner.cash -= fee;
+  holding.ill = false;
+  holding.vetCost += fee;
+  holding.treatedDay = state.day;
+  refreshRoom();
+  const message = holding.lot.breed.name + " treated for general illness · " + money(fee) + ".";
+  showYardActivity(message, "treat");
+  announce(message);
+}
+
+function viewYard(place, scroll = false) {
+  activePlayer().yard.view = place;
+  if (scroll) {
+    openFarmDestination("yard-operations");
+  } else {
+    renderYard(activePlayer());
+  }
+}
+
+function updateRoadProgress() {
+  if (!state || state.area !== "farm") return;
+  const trip = activePlayer().yard.trip;
+  if (!trip) return;
+  const fraction = Math.min(1, (performance.now() - trip.start) / trip.duration);
+  $("trip-progress").value = fraction;
+  setText("trip-status", "Driving to " + placeName(trip.to) + " · " + Math.max(1, Math.ceil((1 - fraction) * trip.duration / 1000)) + " s");
+}
+
+function renderRoadFallback(player, truck) {
+  const fallback = $("road-fallback");
+  fallback.hidden = !player.yard.trip || !$("yard-canvas").hidden;
+  if (!player.yard.trip) return;
+  fallback.dataset.direction = player.yard.trip.to;
+  $("road-cargo").innerHTML = truck.map(holding => animalArt(holding.lot.breed)).join("");
+}
+
+function transportNotice(player) {
+  const { yard } = player;
+  if (yard.trip) return "Travelling to " + placeName(yard.trip.to);
+  const place = yard.truckPlace === "clinic" ? "At the clinic" : "At the agro yard";
+  return place + (yard.scratches ? " · " + yard.scratches + (yard.scratches === 1 ? " scratch" : " scratches") : " · No scratches");
+}
 
 function fillPens(player) {
   const spaces = Math.max(0, shedCapacity(player) - residents(player).length);
@@ -2883,7 +3227,15 @@ function manageYard(action) {
   const player = activePlayer();
   const yard = player.yard;
   let message;
-  if (action === "build") {
+  if (action === "drive") {
+    driveTruck();
+    return;
+  } else if (action === "bodywork") {
+    if (!parkedAt(yard, "farm") || !yard.scratches || !payYard(player, "bodywork", scratchCost(yard))) return;
+    yard.scratches = 0;
+    message = "Truck scratches repaired.";
+    yard.tripReport = message;
+  } else if (action === "build") {
     const next = SHEDS[yard.level + 1];
     if (!next || !payYard(player, "investment", next.price)) return;
     yard.level++;
@@ -2915,20 +3267,31 @@ function manageYard(action) {
 
 function moveLivestock(player, holding, action) {
   if (state.phase === "finished" || !player.herd.includes(holding)) return;
+  if (action === "treat") {
+    treatAnimal(player, holding);
+    return;
+  }
+  const { yard } = player;
   const from = holding.location;
+  const farm = parkedAt(yard, "farm");
+  const clinic = parkedAt(yard, "clinic");
   let location;
-  if (action === "load" && from !== "truck" && truckResidents(player).length < TRUCK_CAPACITY) {
+  if (action === "load" && truckResidents(player).length < TRUCK_CAPACITY &&
+      ((farm && ["pen", "receiving"].includes(from)) || (clinic && from === "clinic"))) {
     location = "truck";
-  } else if (action === "unload" && from === "truck") {
-    location = residents(player).length < shedCapacity(player) ? "pen" : "receiving";
+  } else if (action === "unload" && from === "truck" && (farm || clinic)) {
+    location = clinic ? "clinic" : residents(player).length < shedCapacity(player) ? "pen" : "receiving";
   } else if (action === "house" && from === "receiving" && residents(player).length < shedCapacity(player)) {
     location = "pen";
   } else {
     return;
   }
   holding.location = location;
-  if (location === "pen") player.yard.dirt = Math.min(100, player.yard.dirt + 5);
-  const destination = location === "truck" ? "loaded on the truck" : location === "pen" ? "moved into a pen" : "unloaded into the receiving yard";
+  if (location === "pen") yard.dirt = Math.min(100, yard.dirt + 5);
+  const destination = {
+    truck: "loaded on the truck", pen: "moved into a pen",
+    receiving: "unloaded into the receiving yard", clinic: "checked into a clinic stall"
+  }[location];
   refreshRoom();
   showYardActivity(holding.lot.breed.name + " " + destination + ".", action, { breed: holding.lot.breed, from, to: location });
 }
@@ -2952,8 +3315,9 @@ function facilityButton(action, label, enabled, primary = false) {
 function yardStock(list, empty, actions) {
   if (!list.length) return '<li class="yard-empty">' + empty + '</li>';
   return list.map(holding => '<li>' + miniAnimal(holding.lot.breed) +
-    '<span><strong>' + holding.lot.breed.name + '</strong><small>' + kg(holding.weight) + '</small></span>' +
-    '<div class="yard-stock-actions">' + actions.map(({ action, label, enabled }) =>
+    '<span><strong>' + holding.lot.breed.name + '</strong><small>' + kg(holding.weight) + healthNote(holding) + '</small></span>' +
+    '<div class="yard-stock-actions">' + (typeof actions === "function" ? actions(holding) : actions)
+      .map(({ action, label, enabled }) =>
       '<button type="button" class="button plain" data-action="' + action + '" data-holding="' + holding.id +
       '"' + (enabled ? '' : ' disabled') + '>' + label + '</button>').join("") + '</div></li>').join("");
 }
@@ -2965,7 +3329,30 @@ function renderYard(player) {
   const next = SHEDS[yard.level + 1];
   const truck = truckResidents(player);
   const waiting = receiving(player);
+  const patients = clinicResidents(player);
   const penCount = residents(player).length;
+  const travelling = Boolean(yard.trip);
+  const atFarm = parkedAt(yard, "farm");
+  const atClinic = parkedAt(yard, "clinic");
+  const clinicView = yard.view === "clinic";
+  const scene = travelling ? "road" : yard.view;
+  $("yard-scene").dataset.location = scene;
+  $("view-farm-yard").setAttribute("aria-pressed", String(!clinicView));
+  $("view-clinic").setAttribute("aria-pressed", String(clinicView));
+  $("view-farm-yard").disabled = travelling;
+  $("view-clinic").disabled = travelling;
+  setText("yard-title", travelling ? "Clinic road" : clinicView ? "Veterinary clinic" : "Agro yard");
+  $("farm-management").hidden = clinicView || travelling;
+  $("clinic-management").hidden = !clinicView && !travelling;
+  setText("clinic-instructions", travelling ? "Keep livestock on the truck until arrival."
+    : atClinic ? "Unload sick livestock into a clinic stall for treatment. Load every animal again before returning."
+    : "Load livestock in the farmyard, then drive the truck to the clinic.");
+  setText("clinic-count", patients.length);
+  $("clinic-stock").innerHTML = yardStock(patients, "No livestock checked in.", holding => [
+    ...(holding.ill ? [{ action: "treat", label: "Treat illness · " + money(vetFee(holding)),
+      enabled: active && atClinic && cash >= vetFee(holding) }] : []),
+    { action: "load", label: "Load for return", enabled: active && atClinic && truck.length < TRUCK_CAPACITY }
+  ]);
   setText("yard-tier", SHEDS[yard.level].name);
   setText("shed-occupancy", penCount + "/" + shedCapacity(player) + " pens in use");
   $("roof-meter").hidden = !yard.level;
@@ -2987,24 +3374,37 @@ function renderYard(player) {
     : facilityButton("hire", "Appoint rakhal · " + money(WORKER_HIRE), active && cash >= WORKER_HIRE, true);
   setText("truck-load", truck.length + "/" + TRUCK_CAPACITY);
   setText("receiving-count", waiting.length);
-  const loadable = player.herd.filter(holding => holding.location !== "truck");
+  const loadable = player.herd.filter(holding => ["pen", "receiving"].includes(holding.location));
   const selection = $("truck-source").value;
-  $("truck-picker").hidden = !active || !loadable.length;
+  $("truck-picker").hidden = !active || !atFarm || !loadable.length;
   $("truck-source").innerHTML = loadable.map(holding => '<option value="' + holding.id + '">' +
     holding.lot.breed.name + ' · ' + kg(holding.weight) + '</option>').join("");
   if (loadable.some(holding => String(holding.id) === selection)) $("truck-source").value = selection;
-  $("truck-load-button").disabled = truck.length >= TRUCK_CAPACITY;
-  $("truck-stock").innerHTML = yardStock(truck, "Truck is empty.", [
-    { action: "unload", label: "Unload truck", enabled: active }
+  $("truck-load-button").disabled = !atFarm || truck.length >= TRUCK_CAPACITY;
+  $("truck-stock").innerHTML = yardStock(truck, "Truck is empty.", travelling ? [] : [
+    { action: "unload", label: atClinic ? "Unload at clinic" : "Unload truck", enabled: active }
   ]);
+  $("receiving-panel").hidden = clinicView || travelling;
+  $("receiving-panel").parentElement.dataset.receiving = String(!clinicView && !travelling);
   $("receiving-stock").innerHTML = yardStock(waiting, "Animals wait here when the pens are full.", [
     { action: "house", label: "Move to pen", enabled: active && penCount < shedCapacity(player) },
-    { action: "load", label: "Load truck", enabled: active && truck.length < TRUCK_CAPACITY }
+    { action: "load", label: "Load truck", enabled: active && atFarm && truck.length < TRUCK_CAPACITY }
   ]);
-  updateYardRenderer(player);
+  setText("truck-condition", transportNotice(player));
+  setText("truck-note", atClinic && patients.length ? "Load every animal before driving back."
+    : yard.tripReport || (atFarm ? "Load an animal before driving to the clinic." : ""));
+  $("truck-actions").hidden = travelling;
+  $("truck-actions").innerHTML = facilityButton("drive",
+    (atClinic ? "Drive back to agro" : "Drive to clinic") + " · " + money(DRIVE_FARE), active && canDrive(player), true) +
+    (yard.scratches ? facilityButton("bodywork", "Fix truck scratches · " + money(scratchCost(yard)),
+      active && atFarm && cash >= scratchCost(yard)) : "");
+  $("trip-timing").hidden = !travelling;
+  updateRoadProgress();
+  updateYardRenderer(player, scene);
+  renderRoadFallback(player, truck);
 }
 
-function updateYardRenderer(player) {
+function updateYardRenderer(player, scene) {
   const canvas = $("yard-canvas");
   if (!liveYard && !canvas.dataset.attempted && typeof window.createBhaiYard === "function") {
     canvas.dataset.attempted = "true";
@@ -3015,11 +3415,19 @@ function updateYardRenderer(player) {
     }
     canvas.hidden = !liveYard;
     $("yard-reset").hidden = !liveYard;
-    setText("yard-render-label", liveYard ? "3D yard · Drag to orbit" : "Illustrated yard");
   }
+  const moving = scene === "road";
+  canvas.setAttribute("aria-label", moving ? "Livestock truck driving with its cargo" :
+    (scene === "clinic" ? "3D veterinary clinic" : "3D agro yard") + ". Drag or use arrow keys to orbit.");
+  $("yard-reset").hidden = canvas.hidden || moving;
+  setText("yard-render-label", moving ? "Livestock transport" :
+    canvas.hidden ? (scene === "clinic" ? "Clinic view" : "Illustrated yard") : "3D scene · Drag to orbit");
   if (liveYard) {
     liveYard.update({
       level: player.yard.level, roof: player.yard.roof, dirt: player.yard.dirt, worker: Boolean(player.yard.worker),
+      place: scene, trip: player.yard.trip, scratches: player.yard.scratches,
+      truckHere: scene === "road" || player.yard.truckPlace === scene,
+      patients: clinicResidents(player).map(holding => holding.lot.breed),
       day: state.day,
       pens: residents(player).map(holding => holding.lot.breed),
       waiting: receiving(player).map(holding => holding.lot.breed),
@@ -3164,7 +3572,7 @@ function buyerResponse(holding, buyer, asking) {
 }
 
 function completeTrade(seller, holding, buyer, price) {
-  if (!seller.herd.includes(holding) || seller === buyer ||
+  if (!seller.herd.includes(holding) || !holdingIsHome(seller, holding) || seller === buyer ||
       !Number.isSafeInteger(price) || price <= 0 || (buyer && price > cashAvailable(buyer))) return false;
   seller.herd.splice(seller.herd.indexOf(holding), 1);
   seller.cash += price;
@@ -3175,7 +3583,7 @@ function completeTrade(seller, holding, buyer, price) {
 }
 
 function sendOffer(seller, holding, buyer, price) {
-  if (!canTrade() || !seller.herd.includes(holding) || !state.people.includes(buyer) || seller === buyer ||
+  if (!canTrade() || !seller.herd.includes(holding) || !holdingIsHome(seller, holding) || !state.people.includes(buyer) || seller === buyer ||
       !Number.isSafeInteger(price) || price <= 0) return false;
   const existing = state.offers.find(offer => offer.holding === holding && offer.buyer === buyer);
   if (existing) {
@@ -3254,7 +3662,7 @@ function recalculateScore(player) {
 }
 
 function finishSale() {
-  if (state.phase !== "sale") return;
+  if (state.phase !== "sale" || state.people.some(player => player.yard.trip)) return;
   const players = [...state.people, ...state.rivals];
   state.phase = "finished";
   state.offers = [];
@@ -3376,7 +3784,7 @@ function renderFarm() {
     const animal = holding.lot;
     return '<li class="farm-pen"><div class="pen-scene" data-pen-scene="' + holding.id + '" aria-hidden="true"><span class="ear-tag eyebrow">Pen ' + two(index + 1) +
       '</span>' + animalArt(animal.breed) + '</div><div class="pen-details"><div><h3>' + animal.breed.name + '</h3><p>' +
-      kg(holding.weight) + ' live · Paid ' + money(holding.paid) + '</p></div><button class="button plain square" type="button" data-pen-lot="' +
+      kg(holding.weight) + healthNote(holding) + ' · Paid ' + money(holding.paid) + '</p></div><button class="button plain square" type="button" data-pen-lot="' +
       holding.id + '" aria-label="Inspect ' + animal.breed.name + ' in pen ' + (index + 1) + '">' + icon("zoom") +
       '</button></div>' + (finished ? '' : '<div class="pen-controls">' + renderCareOptions(holding, player, true) + '</div>') + '</li>';
   });
@@ -3391,10 +3799,10 @@ function renderCareOptions(holding, player, withSummary) {
   const available = cashAvailable(player);
   const feed = careQuote(holding, "feed", player.supplies, player.yard);
   const clean = careQuote(holding, "clean");
-  const buttons = [["feed", feed.done ? "Fed today" : feed.grass ? "Feed · " + feed.grass + " grass" + (feed.grain ? " + grain" : "") : "Feed · " + money(feed.cost), feed.done || feed.cost > available || holding.location === "truck"],
-    ["clean", clean.done ? "Clean today" : "Clean · " + money(clean.cost), clean.done || clean.cost > available || holding.location === "truck"],
-    ["sell", "Bargain", !canTrade()]];
-  if (withSummary && holding.location === "pen") buttons.push(["load", "Load truck", truckResidents(player).length >= TRUCK_CAPACITY]);
+  const buttons = [["feed", feed.done ? "Fed today" : feed.grass ? "Feed · " + feed.grass + " grass" + (feed.grain ? " + grain" : "") : "Feed · " + money(feed.cost), feed.done || feed.cost > available || ["truck", "clinic"].includes(holding.location)],
+    ["clean", clean.done ? "Clean today" : "Clean · " + money(clean.cost), clean.done || clean.cost > available || ["truck", "clinic"].includes(holding.location)],
+    ["sell", "Bargain", !canTrade() || !holdingIsHome(player, holding)]];
+  if (withSummary && holding.location === "pen") buttons.push(["load", "Load truck", !parkedAt(player.yard, "farm") || truckResidents(player).length >= TRUCK_CAPACITY]);
   const summary = withSummary ? '<p class="care-note">' + (feed.done ? "Fed today" : "Feed today to gain " + kg(feed.gain)) +
     ' · ' + (clean.done ? "Pen cleaned" : "Pen needs cleaning") + '</p>' : "";
   return summary + '<div class="care-options">' + buttons.map(([action, label, disabled]) =>
@@ -3411,7 +3819,7 @@ function renderOffers(target, player) {
     const { id, seller, holding, buyer, price, next, history } = offer;
     const last = history.at(-1);
     const yourTurn = next === player;
-    const disabled = !canRespond || price > cashAvailable(buyer);
+    const disabled = !canRespond || !holdingIsHome(seller, holding) || price > cashAvailable(buyer);
     const line = '<span><strong>' + escapeHtml(last.person.name) + '</strong> ' + (history.length === 1 ? "asks " : "offers ") +
       '<strong>' + money(price) + '</strong> for ' + holding.lot.breed.name + ' · ' + kg(holding.weight) + ' live</span>';
     const status = yourTurn ? '' : '<small>Waiting for ' + escapeHtml(next.name) + '</small>';
@@ -3441,7 +3849,7 @@ function handleLivestockButton(button) {
   const holding = player.herd.find(animal => animal.id === Number(button.dataset.holding));
   if (!holding) return;
   const action = button.dataset.action;
-  if (["load", "unload", "house"].includes(action)) {
+  if (["load", "unload", "house", "treat"].includes(action)) {
     moveLivestock(player, holding, action);
   } else if (action === "sell") {
     openTrade(player, holding);
@@ -3779,13 +4187,13 @@ function adjustZoom(change) {
 }
 
 function openTrade(seller, holding) {
-  if (!canTrade()) return;
+  if (!canTrade() || !holdingIsHome(seller, holding)) return;
   tradeView = { seller, holding };
   $("trade-animal").innerHTML = animalArt(holding.lot.breed);
   setText("trade-scene-label", seller.name + " · Seller");
   setText("trade-title", "Bargain for " + holding.lot.breed.name);
   setText("trade-subtitle", kg(holding.weight) + " live · " + stages[holding.lot.grade] +
-    " · Health " + holding.lot.health + "/5 · " + money(holding.lot.breed.rate) + "/kg meat");
+    " · Health " + holdingHealth(holding) + "/5" + healthNote(holding) + " · " + money(holding.lot.breed.rate) + "/kg meat");
   const players = state.people.filter(person => person !== seller);
   $("trade-buyer").innerHTML = '<option value="customer">Eid customer</option>' +
     [...state.rivals, ...players].map(person => '<option value="' + person.id + '">' +
@@ -3874,11 +4282,12 @@ function acceptTrade() {
 function renderSaleYard() {
   const player = activePlayer();
   const sales = player.purchases.filter(holding => holding.sale);
-  const farmCosts = player.purchases.reduce((sum, animal) => sum + animal.feedCost + animal.cleaningCost,
+  const farmCosts = player.purchases.reduce((sum, animal) => sum + animal.feedCost + animal.cleaningCost + animal.vetCost,
     player.cropSpent + yardCosts(player));
   setText("settle-title", "Eid trading desk");
   setText("settle-intro", dayLabel(state.day) + " · Sell livestock or advance one game day.");
   setText("settle-action", "Finish & score");
+  $("settle-action").disabled = state.people.some(person => person.yard.trip);
   $("next-day").hidden = state.day >= LAST_DAY;
   $("settle-body").innerHTML = '<div class="player-picker" id="sale-players" aria-label="Choose a herd"></div>' +
     '<dl class="summary-cards"><div><dt class="labels">Livestock in pens</dt><dd class="amount">' + player.herd.length +
@@ -3914,17 +4323,17 @@ function endLedger(entry) {
   return '<details class="end-ledger" ' + (player.humanIndex !== undefined ? 'open' : '') + '><summary>' + name +
     ' · ' + player.purchases.length + (player.purchases.length === 1 ? ' purchase' : ' purchases') + '</summary>' +
     (player.cropSpent || yardCosts(player) ? '<p class="inventory-meta">Seeds ' + money(player.cropSpent ?? 0) +
-      ' · Shed, maintenance and wages ' + money(yardCosts(player)) + '</p>' : '') +
-    (player.purchases.length ? '<div class="table-scroll" tabindex="0" aria-label="' + name + ' sales"><table><thead><tr><th>Animal</th><th>Paid / source</th><th>True value at purchase</th><th>Daily feed total</th><th>Cleaning total</th><th>Final weight</th><th>Outcome</th><th>Sale / held value</th><th>Net</th></tr></thead><tbody>' +
+      ' · Yard, wages and transport ' + money(yardCosts(player)) + '</p>' : '') +
+    (player.purchases.length ? '<div class="table-scroll" tabindex="0" aria-label="' + name + ' sales"><table><thead><tr><th>Animal</th><th>Paid / source</th><th>True value at purchase</th><th>Daily feed total</th><th>Cleaning total</th><th>Veterinary</th><th>Final weight</th><th>Outcome</th><th>Sale / held value</th><th>Net</th></tr></thead><tbody>' +
       player.purchases.map(animal => {
         const sale = animal.sale;
         const value = sale ? sale.price : livestockValue(animal, state.day);
         return '<tr><th scope="row">' + animal.lot.breed.name + '</th><td>' + money(animal.paid) +
           '<br><small>' + shortDate(animal.boughtDay) + ' · ' + escapeHtml(animal.source) + '</small></td><td>' + money(animal.purchaseValue) +
           '</td><td>' + money(animal.feedCost) + '<br><small>' + animal.feedDays + ' days</small></td><td>' + money(animal.cleaningCost) +
-          '</td><td>' + kg(sale?.weight ?? animal.weight) + '</td><td>' + (sale ? escapeHtml(sale.buyer) +
+          '</td><td>' + money(animal.vetCost) + '</td><td>' + kg(sale?.weight ?? animal.weight) + '</td><td>' + (sale ? escapeHtml(sale.buyer) +
             '<br><small>' + shortDate(sale.day) + '</small>' : 'Still in herd') + '</td><td>' +
-          money(value) + '</td><td>' + signed(value - animal.paid - animal.feedCost - animal.cleaningCost) + '</td></tr>';
+          money(value) + '</td><td>' + signed(value - animal.paid - animal.feedCost - animal.cleaningCost - animal.vetCost) + '</td></tr>';
       }).join("") + '</tbody></table></div>' : '<p class="inventory-meta">No animals bought.</p>') + '</details>';
 }
 
@@ -3933,6 +4342,7 @@ function renderResults() {
   setText("settle-title", "Final market ledger");
   setText("settle-intro", agroName(board[0].player) + " leads with " + signed(board[0].profit) + " net profit/loss · " + dayLabel(state.day));
   setText("settle-action", "New auction");
+  $("settle-action").disabled = false;
   $("next-day").hidden = true;
   $("mode").disabled = false;
   $("settle-body").innerHTML = '<div class="table-scroll" tabindex="0" aria-label="Final standings"><table><thead><tr><th>Rank</th><th>Agro owner</th><th>Purchases</th><th>Sales</th><th>Retained herd</th><th>Final cash</th><th>Net profit/loss</th></tr></thead><tbody>' +
@@ -4125,7 +4535,11 @@ $("map-tab").addEventListener("click", () => changeArea("map"));
 $("village-hut").addEventListener("click", () => {
   changeArea("auction", true);
 });
-$("village-shed").addEventListener("click", () => openFarmDestination("yard-operations"));
+$("village-shed").addEventListener("click", () => viewYard("farm", true));
+$("village-vet").addEventListener("click", () => viewYard("clinic", true));
+$("view-farm-yard").addEventListener("click", () => viewYard("farm"));
+$("view-clinic").addEventListener("click", () => viewYard("clinic"));
+setInterval(updateRoadProgress, 120);
 $("village-fields").addEventListener("click", () => openFarmDestination("field-map", "grass-action"));
 $("village-wash").addEventListener("click", () => openFarmDestination("farm-yard", null, true));
 $("trade-jump").addEventListener("click", jumpToAuction);
@@ -4158,7 +4572,11 @@ $("farm-pens").addEventListener("click", event => {
   if (!button) return;
   if ("penLot" in button.dataset) {
     const animal = activePlayer().herd.find(purchase => purchase.id === Number(button.dataset.penLot));
-    if (animal) showInspection({ ...animal.lot, weight: animal.weight }, false);
+    if (animal) {
+      const issues = new Set(animal.lot.issues);
+      if (!animal.ill) issues.delete(0);
+      showInspection({ ...animal.lot, issues, weight: animal.weight, health: holdingHealth(animal) }, false);
+    }
   } else {
     handleLivestockButton(button);
   }
