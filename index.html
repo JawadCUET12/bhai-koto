@@ -888,6 +888,57 @@
   .road-cargo::after { content: ""; position: absolute; inset: 56% 0 0; border: 3px solid #b38a57; background: repeating-linear-gradient(#845b3ab0 0 3px,transparent 4px 10px); }
   @keyframes road-scroll { to { background-position-x: -106px; } }
   @keyframes road-bounce { to { transform: translate(-50%,-56%) rotate(.7deg); } }
+  .place-viewport { isolation: isolate; overflow: hidden; }
+  .place-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    cursor: grab;
+    touch-action: pan-y;
+    z-index: 1;
+  }
+  .place-canvas[data-rendering] { opacity: 1; }
+  .place-canvas:active { cursor: grabbing; }
+  .place-canvas:focus-visible { outline-offset: -4px; }
+  .place-viewport .map-pin, .place-viewport .field-effect { z-index: 2; }
+  .place-reset {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    z-index: 3;
+    min-height: 30px;
+    padding: 4px 7px;
+    font-size: .72rem;
+    box-shadow: 0 2px 10px #34280e42;
+  }
+  .hut-map.place-viewport { height: clamp(151px, 24vw, 302px); }
+  .pen-viewport { height: clamp(185px, 26vw, 338px); background: #695033; }
+  .pen-viewport .map-art { background-image: var(--farm); background-position: center 54%; }
+  .pen-scene-count {
+    position: absolute;
+    z-index: 2;
+    bottom: 9px;
+    left: 9px;
+    padding: 4px 7px;
+    border-radius: 5px;
+    color: #fff6dc;
+    background: #2e291be8;
+    font-size: .72rem;
+    font-weight: 750;
+  }
+  .place-viewport[data-scene-ready="true"] .grass-pin { --pin-x: 31%; --pin-y: 70%; }
+  .place-viewport[data-scene-ready="true"] .grain-pin { --pin-x: 66%; --pin-y: 72%; }
+  .place-viewport[data-scene-ready="true"] .shed-pin { --pin-x: 73%; --pin-y: 26%; }
+  .place-viewport[data-scene-ready="true"] .field-effect[data-crop="grass"] { left: 31%; top: 70%; }
+  .place-viewport[data-scene-ready="true"] .field-effect[data-crop="grain"] { left: 66%; top: 72%; }
+  @media (max-width: 510px) {
+    .hut-map.place-viewport { height: 178px; }
+    .pen-viewport { height: 202px; }
+    .place-reset { top: 6px; right: 6px; min-height: 27px; }
+  }
 </style>
 </head>
 <body>
@@ -959,8 +1010,10 @@
     </div>
   </section>
   <section class="panel hut-gallery" id="hut-gallery" aria-labelledby="stall-title">
-    <div class="hut-map scene-map">
+    <div class="hut-map scene-map place-viewport" id="hut-viewport">
       <div class="map-art" aria-hidden="true"></div>
+      <canvas class="place-canvas" id="hut-canvas" aria-label="3D covered auction hut. Drag or use arrow keys to orbit." tabindex="0" hidden></canvas>
+      <button type="button" class="button plain place-reset" id="hut-reset" data-place-reset="hut" hidden>Reset view</button>
       <button type="button" class="map-pin hut-stalls-pin" id="map-stalls"><span>Livestock stalls</span></button>
       <button type="button" class="map-pin hut-ring-pin" id="map-ring"><span id="ring-map-label">Auction ring</span></button>
     </div>
@@ -989,11 +1042,13 @@
 
         </header>
         <div class="lot">
-          <div class="ring-scene">
+          <div class="ring-scene place-viewport" id="ring-viewport">
             <figure class="livestock" id="animal-image" role="img">
               <div class="animal-art" id="art" aria-hidden="true"></div>
               <figcaption class="ear-tag eyebrow" aria-hidden="true">LIVE ANIMAL PEN</figcaption>
             </figure>
+            <canvas class="place-canvas" id="ring-canvas" aria-label="3D auction ring. Drag or use arrow keys to orbit." tabindex="0" hidden></canvas>
+            <button type="button" class="button plain place-reset" id="ring-reset" data-place-reset="ring" hidden>Reset view</button>
             <span class="ring-transfer" id="ring-transfer" hidden></span>
             <span class="ring-bid-fx" id="ring-bid-fx" aria-hidden="true"></span>
             <button class="button scene-button" id="inspect"><svg class="icon small" aria-hidden="true"><use href="#i-zoom"></use></svg><span id="inspect-label">Inspect up close</span></button>
@@ -1131,8 +1186,10 @@
         <h2>Feed fields</h2>
         <div class="feed-store"><span id="grass-stock"></span><span id="grain-stock"></span></div>
       </div>
-      <div class="field-map scene-map" id="field-map">
+      <div class="field-map scene-map place-viewport" id="field-map">
         <div class="map-art" aria-hidden="true"></div>
+        <canvas class="place-canvas" id="fields-canvas" aria-label="3D feed fields. Drag or use arrow keys to orbit." tabindex="0" hidden></canvas>
+        <button type="button" class="button plain place-reset" id="fields-reset" data-place-reset="fields" hidden>Reset view</button>
         <button type="button" class="map-pin grass-pin" id="grass-action"><span>Chop grass</span></button>
         <button type="button" class="map-pin grain-pin" id="grain-action"><span id="grain-action-label">Plant grain</span></button>
         <button type="button" class="map-pin shed-pin" id="shed-view"><span>Visit the shed</span></button>
@@ -1145,6 +1202,12 @@
         <div class="section-title"><svg class="icon" aria-hidden="true"><use href="#i-barn"></use></svg><h2>Livestock pens</h2></div>
         <button type="button" class="button forest" id="farm-market" hidden>Open trading desk <svg class="icon small" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
       </header>
+      <div class="pen-viewport scene-map place-viewport" id="pens-viewport">
+        <div class="map-art" aria-hidden="true"></div>
+        <canvas class="place-canvas" id="pens-canvas" aria-label="3D livestock pens. Drag or use arrow keys to orbit." tabindex="0" hidden></canvas>
+        <button type="button" class="button plain place-reset" id="pens-reset" data-place-reset="pens" hidden>Reset view</button>
+        <span id="pen-scene-count" class="pen-scene-count"></span>
+      </div>
       <div class="farm-body">
         <div class="player-picker" id="farm-players" aria-label="Choose a farm" hidden></div>
         <div class="offer-box" id="farm-offers" hidden></div>
@@ -1296,7 +1359,8 @@
   uniform sampler2DArray materials;
   uniform sampler2D reflectedScene, sunDepth;
   uniform mat4 sunProjection;
-  uniform vec3 camera, sun;
+  uniform vec3 camera, sun, lampPosition;
+  uniform vec4 waterPatch;
   uniform vec2 size;
   uniform bool reflectionPass;
   uniform float time;
@@ -1360,14 +1424,14 @@
     vec3 sky = mix(vec3(.40,.34,.26), vec3(.55,.66,.73), n.y * .5 + .5);
     vec3 color = albedo * sky * surfaceData.r * (.60 + .14 * lit);
     color += directLight(n, view, sun, albedo, roughness, metal, vec3(2.95,2.12,1.35) * (.13 + .87 * lit));
-    vec3 bulb = vec3(-3.85, 3.22, 2.65) - world;
+    vec3 bulb = lampPosition - world;
     float bulbDistance = length(bulb);
     color += directLight(n, view, normalize(bulb), albedo, roughness, metal,
       vec3(6.8,2.9,.84) / (1. + bulbDistance * bulbDistance));
     if (material == 15) color += vec3(2.85, 1.52, .39);
 
     if (!reflectionPass && material == 0 && n.y > .55) {
-      vec2 puddle = (world.xz - vec2(2.3, 5.1)) / vec2(4.45,1.85);
+      vec2 puddle = (world.xz - waterPatch.xy) / waterPatch.zw;
       float shape = length(puddle) + sin(world.x * 3.9 + world.z * 2.) * .042;
       float wet = 1. - smoothstep(.79, 1., shape);
       vec2 coords = gl_FragCoord.xy / size;
@@ -1416,7 +1480,7 @@
   in vec2 coord;
   uniform sampler2D source, depthBuffer, glow;
   uniform mat4 inverseViewProjection;
-  uniform vec3 camera;
+  uniform vec3 camera, lampPosition;
   out vec4 pixel;
 
   vec3 aces(vec3 value) {
@@ -1442,12 +1506,12 @@
     for (int i = 0; i < 14; i++) {
       vec3 p = camera + ray * ((float(i) + .65) * stepLength);
       float density = exp(-max(p.y,.0) * .43) * .0085;
-      vec3 fromLamp = p - vec3(-3.85,3.2,2.65);
+      vec3 fromLamp = p - lampPosition;
       float beam = smoothstep(.74,.96, dot(normalize(fromLamp), normalize(vec3(.04,-1.,.25)))) *
         exp(-length(fromLamp) * .67);
       float pattern = pow(max(0., cos((p.x + p.z * .6 + p.y * .8) * 1.65)), 10.);
-      float shafts = pattern * exp(-dot((p - vec3(-3.3,1.6,1.8)) * vec3(.22,.64,.35),
-        (p - vec3(-3.3,1.6,1.8)) * vec3(.22,.64,.35)));
+      vec3 dustVolume = (p - vec3(lampPosition.x,1.6,lampPosition.z)) * vec3(.22,.64,.35);
+      float shafts = pattern * exp(-dot(dustVolume,dustVolume));
       scattering += transmittance * stepLength * (vec3(.58,.48,.31) * density +
         vec3(1.,.62,.24) * (.075 * beam + .013 * shafts));
       transmittance *= exp(-density * stepLength);
@@ -2102,8 +2166,361 @@
     return b;
   }
 
+  const PLACE_CAMERAS = {
+    hut:    { yaw:.19, pitch:.49, zoom:14.2, minAspect:2.85, fov:.66, target:[0,1.12,.24], lamp:[3.5,3.04,-.4], water:[5.5,4.15,3.0,.92] },
+    ring:   { yaw:.15, pitch:.27, zoom:10.85, minAspect:1.80, fov:.70, target:[-.08,1.55,1.03], lamp:[-2.2,3.07,-.65], water:[2.5,3.9,1.65,.59] },
+    fields: { yaw:.12, pitch:.58, zoom:15.2, minAspect:2.55, fov:.70, target:[0,.26,.39], lamp:[-8.1,2,-6.4], water:[-5.9,-3.65,2.1,1.7] },
+    pens:   { yaw:.25, pitch:.40, zoom:8.9, minAspect:2.37, fov:.70, target:[0,.75,.87], lamp:[-3.0,2.68,-1.3], water:[.1,3.5,2.1,.54] }
+  };
+
+  function marketTerrain(b) {
+    b.part("box",MAT.turf,[0,-.54,-5],[84,.74,75],0,0,0,[.83,1.01,.80]);
+    b.part("box",MAT.earth,[0,-.35,.3],[28,.66,22]);
+    for (let i=0;i<15;i++) {
+      const x = -14.5+i*2.14,z = -7.34+Math.sin(i*2.10)*.77, h = 2.38+(i%5)*.44;
+      b.bar(MAT.wood,[x,0,z],[x+.13,h,z+.18],.17,"taper");
+      for (const side of [-1,1]) {
+        b.part("sphere",MAT.leaf,[x+side*.40,h,z],[1.69,1.56,1.66],i,0,0,
+          [.8+(i%3)*.10,.98+(i%2)*.12,.72]);
+      }
+    }
+    for (let i=0;i<20;i++) {
+      const x = -16+i*1.7, z = 5.8+Math.cos(i*4.0)*.56;
+      b.part("sphere",MAT.leaf,[x,.15,z],[.57,.30,.58],i);
+    }
+  }
+
+  function rail(b, start, end, width = .12, levels = [.46,.84]) {
+    for (const y of levels) b.bar(MAT.bamboo,[start[0],y,start[1]],[end[0],y,end[1]],width);
+  }
+
+  function bambooPost(b,x,z,h=1.18) {
+    b.part("pipe",MAT.bamboo,[x,h*.50,z],[.17,h,.17]);
+    for (const y of [.45,.85]) if (y<h) {
+      b.part("pipe",MAT.hessian,[x,y,z],[.188,.075,.188],0,0,0,[.66,.61,.54]);
+    }
+  }
+
+  function hallRoof(b, layout) {
+    const { left,right,rear,front,eave,rise,cutaway = .66,damaged = 0, openFront = false } = layout;
+    const centerZ = (rear+front)*.5;
+    const depth = (front-rear)*.5;
+    const slope = Math.atan2(rise,depth);
+    const frameCount = Math.max(3,Math.ceil((right-left)/2.37));
+    for (let i=0;i<=frameCount;i++) {
+      const x = left+(right-left)*i/frameCount;
+      for (const z of [rear,front]) {
+        if (openFront && z === front && i !== 0 && i !== frameCount) continue;
+        b.part("box",MAT.brick,[x,.12,z],[.35,.24,.37]);
+        b.bar(MAT.bamboo,[x,.20,z],[x,eave,z],.22);
+        for (const height of [eave-.22,eave-.32]) {
+          b.part("pipe",MAT.hessian,[x,height,z],[.244,.055,.244],0,0,0,[.72,.64,.48]);
+        }
+      }
+      b.bar(MAT.bamboo,[x,eave,rear],[x,eave+rise,centerZ],.17);
+      b.bar(MAT.bamboo,[x,eave+rise,centerZ],[x,eave,front],.17);
+      b.bar(MAT.bamboo,[x,eave,rear],[x,eave,front],.14);
+    }
+    b.bar(MAT.bamboo,[left,eave,rear],[right,eave,rear],.20);
+    b.bar(MAT.bamboo,[left,eave,front],[right,eave,front],.20);
+    b.bar(MAT.bamboo,[left,eave+rise,centerZ],[right,eave+rise,centerZ],.23);
+    const strips = Math.round((right-left)/.33);
+    for (let i=0;i<strips;i++) {
+      const x = left + (right-left)*(i+.5)/strips;
+      const rusted = damaged && i%7 < damaged ? MAT.rust : MAT.roof;
+      if (damaged >= 3 && i%11 === 2) continue;
+      const slopedLength = Math.hypot(rise,depth);
+      b.part("box",rusted,[x,eave+rise*.5+.055,rear+depth*.5],[(right-left)/strips+.015,.10,slopedLength+.16],
+        0,-slope,0,[1.17,1.09,.96]);
+      // Keep the front of the roof open in the viewing cutaway so the animals remain visible.
+      b.part("box",rusted,[x,eave+rise*(1-cutaway*.5)+.055,centerZ+depth*cutaway*.5],
+        [(right-left)/strips+.017,.10,slopedLength*cutaway],0,slope,0,[.96,1.01,1.06]);
+      b.bar(MAT.roof,[x,eave+.115,rear],[x,eave+rise+.11,centerZ],.056);
+    }
+  }
+
+  function hangingLamp(b,p) {
+    b.bar(MAT.black,add(p,[0,.55,0]),add(p,[0,.17,0]),.036);
+    b.part("pipe",MAT.roof,add(p,[0,.15,0]),[.36,.12,.36]);
+    b.part("sphere",MAT.lamp,p,[.19,.27,.19]);
+  }
+
+  function makeHut() {
+    const b=builder();
+    marketTerrain(b);
+    b.part("box",MAT.brick,[0,.011,-.78],[16.9,.11,6.58],0,0,0,[1.17,1.07,.85]);
+    b.part("box",MAT.earth,[0,.076,-.78],[16.72,.075,6.42]);
+    hallRoof(b,{left:-8.35,right:8.35,rear:-4.10,front:2.44,eave:2.93,rise:1.05,cutaway:.39});
+    const low = -7.94, divide = -.70;
+    for (let i=0;i<5;i++) {
+      const x = low + (divide-low)*i/4;
+      for (const z of [-3.01, .52, 1.68]) bambooPost(b,x,z);
+      rail(b,[x,-3.01],[x,1.68]);
+      if (i<4) {
+        const next = low+(divide-low)*(i+1)/4;
+        b.part("box",MAT.straw,[(x+next)*.5,.13,-.63],[next-x-.15,.052,3.70]);
+        rail(b,[x,1.62],[next-.41,1.62],.10);
+        b.part("box",MAT.wood,[(x+next)*.5,.28,1.12],[next-x-.40,.28,.30]);
+      }
+    }
+    rail(b,[low,-3.01],[divide,-3.01],.106);
+    for (const [x,z] of [[.26,-2.82],[6.93,-2.82],[6.93,2.08],[4.92,2.08],[1.80,2.08],[.26,2.08]]) bambooPost(b,x,z);
+    rail(b,[.26,-2.82],[6.93,-2.82]);
+    rail(b,[.26,-2.82],[.26,2.08]);
+    rail(b,[6.93,-2.82],[6.93,2.08]);
+    rail(b,[.26,2.08],[1.80,2.08]);
+    rail(b,[4.92,2.08],[6.93,2.08]);
+    b.part("box",MAT.wood,[6.07,.54,-2.22],[1.15,.95,.77]);
+    b.part("box",MAT.bamboo,[6.07,1.03,-2.22],[1.34,.13,.93]);
+    for (const x of [-6.5,-2.9,1.1,3.5,6.6]) hangingLamp(b,[x,2.83,-.41]);
+    for (let flag=0;flag<22;flag++) {
+      const x = -7.83+flag*.73;
+      b.part("box",flag%2 ? MAT.rust : MAT.horn,[x,2.56,2.45],[.27,.28,.048],0,0,flag%2 ? .11 : -.08);
+    }
+    for (const [x,z] of [[-8.54,.8],[-8.51,1.6],[7.54,.38],[7.7,1.03]]) {
+      b.part("sphere",MAT.hessian,[x,.31,z],[.49,.64,.56],x);
+    }
+    return b;
+  }
+
+  function makeRing() {
+    const b=builder();
+    marketTerrain(b);
+    b.part("box",MAT.earth,[0,.02,-.48],[12.9,.145,7.61],0,0,0,[1.11,.99,.83]);
+    hallRoof(b,{left:-6.30,right:6.30,rear:-4.15,front:3.18,eave:3.56,rise:1.27,cutaway:.43,openFront:true});
+    for (const x of [-5.74,-3.04,0,3.04,5.74]) bambooPost(b,x,-2.37,1.32);
+    rail(b,[-5.74,-2.37],[5.74,-2.37],.115,[.55,.99]);
+    for (const x of [-5.66,5.79]) {
+      for (const z of [-2.36,.28,2.73]) bambooPost(b,x,z);
+      rail(b,[x,-2.36],[x,2.73],.105);
+    }
+    rail(b,[-5.66,2.73],[-3.68,2.73],.11);
+    rail(b,[4.25,2.73],[5.79,2.73],.11);
+    bambooPost(b,-3.68,2.73);
+    bambooPost(b,4.25,2.73);
+    b.part("box",MAT.brick,[-3.53,.18,-2.97],[2.26,.28,1.43]);
+    b.part("box",MAT.wood,[-3.60,.83,-2.28],[1.23,1.19,.74]);
+    b.part("box",MAT.bamboo,[-3.60,1.45,-2.29],[1.44,.13,.90]);
+    b.part("box",MAT.wood,[-3.61,.96,-1.91],[.82,.34,.038],0,0,0,[1.30,1.15,.87]);
+    for (const [x,z] of [[-5.44,.20],[5.58,-1.1],[5.54,-.43]]) {
+      b.part("box",MAT.straw,[x,.29,z],[.64,.43,.57],.06);
+    }
+    for (const x of [-4.75,-2.2,0,2.2,4.7]) hangingLamp(b,[x,3.07,-.65]);
+    for (let i=0;i<16;i++) {
+      const x = -5.62+i*.75;
+      b.part("box",i%3===0 ? MAT.truck : i%3===1 ? MAT.rust : MAT.horn,
+        [x,2.70,-2.57],[.28,.37,.042],0,0,Math.sin(i*1.1)*.10);
+    }
+    return b;
+  }
+
+  function makeFields(scene) {
+    const b=builder();
+    marketTerrain(b);
+    b.part("box",MAT.turf,[0,.024,-.00],[21,.12,12],0,0,0,[1.02,1.17,.94]);
+    b.part("box",MAT.earth,[.10,.115,1.3],[1.35,.08,10.4]);
+    b.part("box",MAT.earth,[.32,.105,3.88],[17.6,.077,1.01]);
+    b.part("box",MAT.earth,[-5.9,.11,-3.65],[4.66,.055,3.77],0,0,.03,[.61,.70,.40]);
+    for (let i=0;i<12;i++) {
+      const x=-5.94+Math.cos(i/12*TAU)*2.24,z=-3.64+Math.sin(i/12*TAU)*1.78;
+      b.part("sphere",MAT.leaf,[x,.21,z],[.39,.33,.42],i,0,0,[1.10,1.21,.82]);
+    }
+    const cropY = [.07,.24,.44,.76][scene.grainStage ?? 0];
+    for (const patch of [-1,1]) {
+      const center = patch * 4.01;
+      b.part("box",patch<0 ? MAT.turf : MAT.earth,[center,.113,1.04],[6.06,.13,4.75],0,0,0,[.92,1.06,.84]);
+      for (const x of [center-3.07,center+3.07]) {
+        bambooPost(b,x,-1.39,.76);
+        bambooPost(b,x,3.42,.76);
+        rail(b,[x,-1.39],[x,3.42],.073,[.35,.62]);
+      }
+      for (const z of [-1.39,3.42]) rail(b,[center-3.07,z],[center+3.07,z],.076,[.35,.62]);
+      for (let row=0;row<8;row++) {
+        const z = -1.17+row*.60;
+        b.part("box",patch<0 ? MAT.turf : MAT.earth,[center,.173,z],[5.78,.092,.33],0,0,0,[1.02,.98,.88]);
+        for (let col=0;col<13;col++) {
+          const x = center-2.66+col*.44, sway = Math.sin(row*23.7+col*7.17);
+          const height = patch<0 ? (scene.cut ? .12 : .79+sway*.18) : cropY*(1+sway*.20);
+          if (patch>0 && scene.grainStage===0) continue;
+          const color = patch>0 && scene.grainStage===3 ? MAT.rice : MAT.leaf;
+          b.part("taper",color,[x,.22+height*.5,z],[.13,height,.18],sway*.82,.19*sway,-.12,[1.06,1.10,.85]);
+          if (height>.20) b.part("taper",color,[x+.12,.22+height*.4,z+.07],[.092,height*.80,.125],sway,.28,-.38);
+          if (patch>0 && scene.grainStage===3) b.part("sphere",MAT.rice,[x-.02,.19+height,z],[.095,.25,.096],sway,.15,-.25);
+        }
+      }
+    }
+    b.part("box",MAT.brick,[5.81,.095,-3.72],[3.37,.22,2.34]);
+    for (const x of [4.30,7.27]) for (const z of [-4.77,-2.71]) b.bar(MAT.bamboo,[x,0,z],[x,1.92,z],.16);
+    b.part("box",MAT.roof,[5.81,2.00,-4.30],[3.72,.15,1.42],0,-.28);
+    b.part("box",MAT.roof,[5.81,2.00,-3.12],[3.72,.15,1.42],0,.28);
+    for (const x of [4.50,5.02,5.56]) b.part("sphere",MAT.hessian,[x,.32,-4.45],[.48,.57,.53],x);
+    b.part("box",MAT.straw,[6.42,.38,-3.40],[.88,.69,.69],.14);
+    b.bar(MAT.truck,[2.44,0,-3.08],[2.44,1.15,-3.08],.16);
+    b.bar(MAT.truck,[2.39,1.10,-3.08],[2.79,1.10,-3.08],.12);
+    return b;
+  }
+
+  function penPlaces(capacity) {
+    const columns = capacity > 5 ? Math.ceil(capacity / 2) : capacity;
+    const step = Math.min(3.08,12.6/columns);
+    return Array.from({ length:capacity },(_,index)=>({
+      x:(index%columns-(columns-1)*.5)*step,
+      z:index<columns ? 1.27 : -1.77,
+      width:step
+    }));
+  }
+
+  function makePens(scene) {
+    const b=builder();
+    marketTerrain(b);
+    const spots = penPlaces(scene.capacity);
+    const edge = spots[0].x-spots[0].width*.5;
+    const dirty = scene.dirt >= 55;
+    b.part("box",MAT.earth,[0,.04,-.17],[-edge*2+.84,.16,7.63],0,0,0,[.87,.93,.97]);
+    const roofDamage = scene.roof < 40 ? 3 : scene.roof < 73 ? 2 : 0;
+    if (scene.level) {
+      hallRoof(b,{left:edge-.40,right:-edge+.40,rear:-4.4,front:3.59,eave:2.68+scene.level*.17,rise:.88,
+        cutaway:.31,damaged:roofDamage});
+      hangingLamp(b,[-3.0,2.68,-1.3]);
+      hangingLamp(b,[3.1,2.60,-1.3]);
+    }
+    for (const {x,z,width} of spots) {
+      const left=x-width*.5,rear=z-1.39,front=z+1.33;
+      b.part("box",MAT.straw,[x,.14,z],[width-.105,.085,2.63],0,0,0,
+        dirty ? [.62,.64,.53] : [1.11,1.10,.92]);
+      for (const depth of [rear,front]) bambooPost(b,left,depth,1.02);
+      rail(b,[left,rear],[left,front],.078,[.42,.79]);
+      rail(b,[left,rear],[left+width,rear],.079,[.47,.82]);
+      for (const side of [-1,1]) {
+        b.part("box",MAT.wood,[x,.28,front+side*.16],[width*.75,.31,.075]);
+      }
+      b.part("box",MAT.wood,[x,.172,front],[width*.78,.13,.38]);
+      if (dirty) for (const shift of [-.39,.55]) {
+        b.part("sphere",MAT.earth,[x+shift,.16,z+.52*shift],[.40,.07,.31],shift,0,0,[.65,.61,.47]);
+      }
+    }
+    for (const z of [-3.16,-.43,1.16,2.6]) bambooPost(b,-edge,z,1.07);
+    rail(b,[-edge,-3.16],[-edge,2.60],.08,[.44,.81]);
+    for (const x of [edge-.44,edge-.94,-edge+.44]) b.part("box",MAT.straw,[x,.32,-2.75],[.63,.59,.62],.09*x);
+    return b;
+  }
+
+  function marketPerson(b,origin,yaw,outfit,pose=0,tunic=false) {
+    const M=MAT, {shape,bar}=modelAt(b,origin,yaw,.99);
+    const cloth = outfit===0 ? M.white : outfit===1 ? M.rust : outfit===2 ? M.truck : M.cloth;
+    const lower = outfit===1 ? M.cloth : outfit===2 ? M.rust : M.wood;
+    shape("taper",lower,[0,.54,0],[.42,.83,.35],0,Math.PI);
+    shape("sphere",cloth,[0,tunic ? .99 : 1.06,0],[.43,tunic ? .66 : .54,.29]);
+    shape("sphere",M.skin,[0,1.43,0],[.27,.36,.25]);
+    if (outfit===0 || outfit===2) shape("pipe",M.white,[0,1.60,0],[.256,.105,.25]);
+    else shape("sphere",M.black,[0,1.54,-.028],[.251,.16,.241]);
+    for (const side of [-1,1]) {
+      shape("box",M.black,[.04,.075,.11*side],[.22,.11,.11],0,0);
+      const hand=[.13,.90+(side===1 ? pose*.75 : .04),side*(.28+pose*.04)];
+      bar(cloth,[.035,1.20,side*.207],lerp([.035,1.20,side*.207],hand,.68),.121);
+      shape("sphere",M.skin,hand,[.102,.13,.094],0,0);
+    }
+    if (outfit===1) shape("box",M.hessian,[.08,1.08,-.15],[.14,.48,.10],0,-.21,[1.29,.97,.61]);
+  }
+
+  function ringProps(scene,time,activity) {
+    const b=builder();
+    const bid = activity?.action === "bid" ? Math.sin(activity.progress*Math.PI) : 0;
+    const sold = activity?.action === "sold" ? activity.progress : null;
+    const hammer = activity?.action === "sold" || activity?.action === "unsold" ? activity.progress : null;
+    const gavelPose = hammer === null ? .27 : hammer < .24 ? .86 : .15;
+    marketPerson(b,[-3.62,.25,-3.00],1.52,0,gavelPose,true);
+    const gavelY = 1.88 + gavelPose*.56;
+    b.bar(MAT.wood,[-3.30,gavelY,-2.75],[-3.05,gavelY+.17,-2.63],.065);
+    b.part("pipe",MAT.wood,[-3.02,gavelY+.15,-2.62],[.16,.23,.17],0,.91);
+    for (const [i,x] of [-2.30,-1.45,2.28,3.13,3.91,4.72].entries()) {
+      marketPerson(b,[x,.081,-2.97],1.53+(i%2)*.22,1+i%3,
+        activity?.person === i ? bid : .06+.07*Math.sin(time*1.15+i));
+    }
+    marketPerson(b,[-2.42,.09,.82],.43,2,.18,true);
+    if (scene.breed && (!scene.departed || sold !== null)) {
+      const route = sold === null ? 0 : Math.min(1,sold*1.25);
+      const pos = route ? lerp([.30,.09,1.13],[5.8,.08,3.28],route) : [.30,.09,1.13];
+      const yaw = route ? Math.PI-.38 : -.22 + .04*Math.sin(time*1.35);
+      const walk = route ? Math.sin(time*20)*.76 : 0;
+      livestock(b,scene.breed,pos,yaw,1.54,walk);
+      if (!route && scene.breed.species === "cattle") {
+        b.bar(MAT.truck,[-1.30,1.50,.91],[-2.41,1.08,1.10],.024);
+      }
+    }
+    return b;
+  }
+
+  function hutProps(scene,time,activity) {
+    const b=builder();
+    for (const [i,breed] of scene.stock.entries()) {
+      const x=-7.04+(i%4)*1.82,z=i<4 ? -.62 : -2.11;
+      livestock(b,breed,[x,.15,z],1.42+Math.sin(time*.9+i)*.09,.72);
+    }
+    for (const [i,[x,z]] of [[-5.5,2.7],[-3.8,2.32],[-.21,2.4],[1.3,2.7],[3.2,2.83],[5.0,2.74],[6.1,-2.62],[4.71,-1.68]].entries()) {
+      const phase = Math.sin(time*1.05 + i)*.26;
+      marketPerson(b,[x+phase,.09,z],1.5+phase, i%4, scene.live && i===7 ? .44 : .06, i===6);
+    }
+    if (scene.breed) livestock(b,scene.breed,[3.43,.1,-.12],-.39,.98,0);
+    return b;
+  }
+
+  function fieldProps(scene,time,activity) {
+    const b=builder();
+    const spot = activity?.action === "grass" ? [-3.62,.11,1.94] : activity?.action === "grain" ?
+      [4.35,.11,2.10] : [.30+.38*Math.sin(time*.74),.12,3.85];
+    if (scene.worker || activity) {
+      marketPerson(b,spot,.90,2,activity ? .44+.31*Math.sin(time*8) : .15,true);
+      const tilt = activity ? Math.sin(time*8)*.18 : 0;
+      b.bar(MAT.wood,add(spot,[.21,1.26,.24]),add(spot,[.48+tilt,.20,.56]),.044);
+      if (activity?.action === "grass" || activity?.action === "grain") {
+        for (let i=0;i<8;i++) {
+          const progress=(activity.progress*2+i/8)%1;
+          b.part("taper",activity.action==="grass" ? MAT.leaf : MAT.rice,
+            add(spot,[.2+Math.cos(i*4.)*progress*.42,.37+Math.sin(progress*Math.PI)*.8,.56+progress*.37]),
+            [.048,.14,.059],i,progress,progress);
+        }
+      }
+    }
+    return b;
+  }
+
+  function pensProps(scene,time,activity) {
+    const b=builder();
+    const spots=penPlaces(scene.capacity);
+    scene.animals.forEach((animal,i)=>{
+      const pen=spots[i];
+      if (!pen) return;
+      const moving = activity?.animal === animal.id;
+      const phase = Math.sin(time*1.35+i)*.12;
+      const fed = animal.fed || (moving && activity?.action==="feed");
+      const from = [pen.x,.17,pen.z-.20];
+      const point = fed ? [pen.x+.02,.17,pen.z+.14+phase*.12] : from;
+      livestock(b,animal.breed,point,(fed ? -.68 : -.36)+phase,.88);
+      if (fed) b.part("box",MAT.leaf,[pen.x,.255,pen.z+1.33],[pen.width*.67,.18,.25]);
+      if (moving && activity?.action==="clean") {
+        for (let i=0;i<5;i++) {
+          const theta=i*TAU/5;
+          const lift=Math.sin(activity.progress*Math.PI);
+          b.part("sphere",MAT.horn,[pen.x+Math.sin(theta)*(1-lift)*.61,.22+lift*.74,pen.z+Math.cos(theta)*.72],
+            [.11,.13,.11]);
+        }
+      }
+    });
+    if (scene.worker || activity?.action==="clean") {
+      const index=scene.animals.findIndex(animal=>animal.id===activity?.animal);
+      const space=spots[index];
+      marketPerson(b,[space ? space.x-.41 : -.65+Math.sin(time*1.1)*.68,.13,3.35],1.44,2,.13,true);
+    }
+    return b;
+  }
+
+  const extraWorlds = { hut:makeHut, ring:makeRing, fields:makeFields, pens:makePens };
+  const extraProps = { hut:hutProps, ring:ringProps, fields:fieldProps, pens:pensProps };
+
   function movingProps(scene,time,activity,progress) {
     if (scene.place === "road") return roadProps(scene,time,progress);
+    if (extraProps[scene.place]) return extraProps[scene.place](scene,time,activity);
     const b = builder(), {part} = b;
     const transfer = activity?.transfer;
     const positions = {
@@ -2243,7 +2660,7 @@
   precision highp float;
   void main() {}`;
 
-  window.createBhaiYard = canvas => {
+  window.createBhaiYard = (canvas, options = {}) => {
     const gl = canvas.getContext("webgl2", {
       alpha:false, antialias:false, depth:false, stencil:false, powerPreference:"low-power"
     });
@@ -2255,14 +2672,15 @@
     const glow = program(gl,fullscreenVertex,glowFragment);
     const finish = program(gl,fullscreenVertex,finishFragment);
     const gu = uniformSet(gl,geometry,["viewProjection","materials","reflectedScene","sunDepth",
-      "sunProjection","camera","sun","size","reflectionPass","time"]);
+      "sunProjection","camera","sun","lampPosition","waterPatch","size","reflectionPass","time"]);
     const su = uniformSet(gl,shadow,["viewProjection"]);
     const bu = uniformSet(gl,glow,["source","mode","direction","cutoff"]);
-    const fu = uniformSet(gl,finish,["source","depthBuffer","glow","inverseViewProjection","camera"]);
+    const fu = uniformSet(gl,finish,["source","depthBuffer","glow","inverseViewProjection","camera","lampPosition"]);
     const textures = materialTextures(gl);
     const quad = gl.createVertexArray();
     const hdr = Boolean(gl.getExtension("EXT_color_buffer_float"));
-    const shadowMap = renderTarget(gl,1024,1024,false,true,true);
+    const shadowResolution = options.compact ? 768 : 1024;
+    const shadowMap = renderTarget(gl,shadowResolution,shadowResolution,false,true,true);
     const sun = unit([-9,10,-6]);
     const sunProjection = multiply(orthographic(30,24,.3,55),lookAt(scale(sun,25),[0,0,0]));
     const mirrorY = new Float32Array([1,0,0,0, 0,-1,0,0, 0,0,1,0, 0,0,0,1]);
@@ -2282,11 +2700,17 @@
     let onscreen = typeof IntersectionObserver !== "function";
     let lost = false;
     let activity;
+    let ready = false;
     function showIllustration() {
       lost = true;
       canvas.hidden = true;
-      document.getElementById("yard-reset").hidden = true;
-      document.getElementById("yard-render-label").textContent = "Illustrated yard";
+      delete canvas.dataset.rendering;
+      if (options.fallback) {
+        options.fallback();
+      } else {
+        document.getElementById("yard-reset").hidden = true;
+        document.getElementById("yard-render-label").textContent = "Illustrated yard";
+      }
     }
     let yaw = .51;
     let pitch = .39;
@@ -2304,7 +2728,8 @@
     function sizeTargets() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (width < 4 || height < 4) return false;
-      const ratio = Math.min(1.28,window.devicePixelRatio || 1,1000 / width,620 / height);
+      const ratio = options.compact ? Math.min(1.13,window.devicePixelRatio || 1,940 / width,480 / height)
+        : Math.min(1.28,window.devicePixelRatio || 1,1000 / width,620 / height);
       const w = Math.floor(width*ratio), h = Math.floor(height*ratio);
       if (targets && canvas.width === w && canvas.height === h) return true;
       disposeTargets();
@@ -2351,7 +2776,7 @@
       gl.viewport(0,0,target?.width || canvas.width,target?.height || canvas.height);
     }
 
-    function paintGeometry(target,viewProjection,eye,isMirrored,time) {
+    function paintGeometry(target,viewProjection,eye,isMirrored,time,lighting) {
       bindTarget(target);
       gl.clearColor(.47,.62,.67,1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -2360,6 +2785,8 @@
       gl.uniformMatrix4fv(gu.sunProjection,false,sunProjection);
       gl.uniform3fv(gu.camera,eye);
       gl.uniform3fv(gu.sun,sun);
+      gl.uniform3fv(gu.lampPosition,lighting.lamp);
+      gl.uniform4fv(gu.waterPatch,lighting.water);
       gl.uniform2f(gu.size,target.width,target.height);
       gl.uniform1i(gu.reflectionPass,isMirrored ? 1 : 0);
       gl.uniform1f(gu.time,time);
@@ -2388,7 +2815,7 @@
     function draw(now) {
       frame = 0;
       if (!visible || !onscreen || lost || !scene) return;
-      if (now-lastPaint < 29 && lastPaint) {
+      if (now-lastPaint < (options.compact && scene.place !== "ring" ? 41 : 29) && lastPaint) {
         schedule();
         return;
       }
@@ -2405,20 +2832,29 @@
       }
       const time = reduceMotion ? 0 : now / 1000;
       if (activity) {
-        activity.progress = (now - activity.start) / 1700;
+        activity.progress = (now - activity.start) / (activity.duration || 1700);
         if (activity.progress >= 1) activity = undefined;
       }
       const aspect = canvas.width / canvas.height;
       const onRoad = scene.place === "road";
       const roadProgress = onRoad ? (reduceMotion ? .49 : clamp((now - scene.trip.start) / scene.trip.duration,0,1)) : 0;
-      const zoom = onRoad ? (aspect < 1.55 ? 14.8 : 12.6) : aspect < 1.65 ? 23.5 : 21;
-      const target = onRoad ? add(roadPose(scene,roadProgress).position,[.16,.9,0]) : [-.45,.82,.4];
+      const framing = PLACE_CAMERAS[scene.place];
+      const lighting = framing || { lamp:[-3.85,3.22,2.65], water:[2.3,5.1,4.45,1.85] };
+      const closeup = scene.place === "fields" && activity && !reduceMotion
+        ? Math.sin(activity.progress*Math.PI)*.11 : 0;
+      const aspectZoom = framing ? clamp(framing.minAspect / aspect,1,1.49) : 1;
+      const penZoom = scene.place === "pens" ? 1 + (scene.level ? .30 : 0) + (scene.capacity > 6 ? .15 : 0) : 1;
+      const zoom = onRoad ? (aspect < 1.55 ? 14.8 : 12.6) :
+        framing ? framing.zoom * aspectZoom * penZoom * (1-closeup) : aspect < 1.65 ? 23.5 : 21;
+      const fieldNudge = activity?.action === "grass" ? -12*closeup : 12*closeup;
+      const target = onRoad ? add(roadPose(scene,roadProgress).position,[.16,.9,0])
+        : framing ? add(framing.target,[fieldNudge,0,0]) : [-.45,.82,.4];
       const driveYaw = scene.trip?.to === "farm" ? -.51 : .44;
       const cameraYaw = onRoad ? driveYaw : yaw;
       const elevation = onRoad ? .28 : pitch;
       const eye = add(target,[Math.sin(cameraYaw)*Math.cos(elevation)*zoom, Math.sin(elevation)*zoom, Math.cos(cameraYaw)*Math.cos(elevation)*zoom]);
       const view = lookAt(eye,target);
-      const projection = perspective(aspect,.70,.2,79);
+      const projection = perspective(aspect,framing?.fov ?? .70,.2,79);
       const viewProjection = multiply(projection,view);
       loadInstances(time,activity,roadProgress);
 
@@ -2431,8 +2867,8 @@
       gl.useProgram(shadow);
       gl.uniformMatrix4fv(su.viewProjection,false,sunProjection);
       drawInstances();
-      paintGeometry(targets.reflection,multiply(viewProjection,mirrorY),[eye[0],-eye[1],eye[2]],true,time);
-      paintGeometry(targets.color,viewProjection,eye,false,time);
+      paintGeometry(targets.reflection,multiply(viewProjection,mirrorY),[eye[0],-eye[1],eye[2]],true,time,lighting);
+      paintGeometry(targets.color,viewProjection,eye,false,time,lighting);
 
       gl.disable(gl.DEPTH_TEST);
       const { color,bloomA,bloomB } = targets;
@@ -2450,9 +2886,17 @@
       gl.uniform1i(fu.glow,2);
       gl.uniformMatrix4fv(fu.inverseViewProjection,false,inverseMatrix(viewProjection));
       gl.uniform3fv(fu.camera,eye);
+      gl.uniform3fv(fu.lampPosition,lighting.lamp);
       gl.drawArrays(gl.TRIANGLES,0,3);
-      canvas.dataset.rendering = hdr ? "webgl2-hdr" : "webgl2";
-      if (!reduceMotion || activity || scene.trip) schedule();
+      if (!ready) {
+        ready = true;
+        canvas.dataset.rendering = hdr ? "webgl2-hdr" : "webgl2";
+        options.ready?.();
+      }
+      const hasIdleMotion = scene.place === "farm" || scene.place === "clinic" || scene.place === "road" ||
+        scene.place === "hut" || scene.place === "ring" || (scene.place === "pens" && scene.animals.length) ||
+        (scene.place === "fields" && scene.worker);
+      if ((hasIdleMotion && !reduceMotion) || activity || scene.trip) schedule();
     }
 
     function schedule() {
@@ -2498,13 +2942,19 @@
     return {
       update(next) {
         const moved = scene?.place !== next.place;
-        const changed = moved || next.level !== scene.level || next.roof !== scene.roof ||
+        const changed = moved || (extraWorlds[next.place] ? next.staticKey !== scene.staticKey :
+          next.level !== scene.level || next.roof !== scene.roof ||
           next.dirt !== scene.dirt || next.truck.length !== scene.truck.length ||
-          next.truckHere !== scene.truckHere || next.scratches !== scene.scratches;
+          next.truckHere !== scene.truckHere || next.scratches !== scene.scratches);
         scene = next;
-        if (moved) activity = undefined;
+        if (moved) {
+          activity = undefined;
+          yaw = PLACE_CAMERAS[scene.place]?.yaw ?? .51;
+          pitch = PLACE_CAMERAS[scene.place]?.pitch ?? .39;
+        }
         if (changed) {
-          const buildWorld = scene.place === "clinic" ? makeClinic : scene.place === "road" ? makeRoad : makeLandscape;
+          const buildWorld = extraWorlds[scene.place] ??
+            (scene.place === "clinic" ? makeClinic : scene.place === "road" ? makeRoad : makeLandscape);
           environment = buildWorld(scene);
           if (scene.truckHere && scene.place !== "road") vehicle(environment,scene.truck.length,scene.scratches);
         }
@@ -2519,12 +2969,15 @@
         }
       },
       resetCamera() {
-        yaw = .51;
-        pitch = .39;
+        yaw = PLACE_CAMERAS[scene?.place]?.yaw ?? .51;
+        pitch = PLACE_CAMERAS[scene?.place]?.pitch ?? .39;
         schedule();
       },
-      react(action,transfer) {
-        if (!reduceMotion) activity = { action, transfer, start:performance.now(), progress:0 };
+      react(action,details) {
+        if (!reduceMotion) {
+          const data = details?.from ? { transfer:details } : details;
+          activity = { ...data, action, start:performance.now(), progress:0 };
+        }
         schedule();
       }
     };
@@ -2857,6 +3310,7 @@ function acceptedBid(player, amount) {
   renderLedger();
   setText("ring-bid-fx", money(amount));
   animateAction($("ring-bid-fx"), "bid-rise");
+  animatePlace("ring","bid",{ person:player.style ? player.portrait : 3 + player.humanIndex, duration:790 });
   announce(player.name + " bids " + money(amount) + ".");
   return true;
 }
@@ -2924,6 +3378,7 @@ function closeLot() {
   if (state.leader) acquireLivestock(state.leader, animal, state.price, "Auction Hut");
   soundEffect("gavel");
   render();
+  animatePlace("ring",state.leader ? "sold" : "unsold",{ duration:1280 });
   announce(state.leader ? "Sold to " + state.leader.name + " for " + money(state.price) + "." : "Bidding ended without a sale.");
   if (state.area === "auction" && !document.querySelector("dialog[open]")) $("action").focus({ preventScroll: true });
   openNextQueuedAuction();
@@ -3487,6 +3942,7 @@ function playFieldMotion(kind, caption) {
   effect.dataset.crop = kind;
   effect.textContent = caption;
   animateAction(effect, "field-pop");
+  if (kind === "grass" || kind === "grain") animatePlace("fields",kind,{ duration:1270 });
 }
 
 function celebrateTrade(holding, buyer, price) {
@@ -3518,6 +3974,9 @@ function renderFields() {
   setText("grain-action-label", ready ? "Harvest grain" : planted ? "Ready " + shortDate(supplies.grainReady) : "Plant grain · " + money(SEED_PRICE));
   setText("field-note", ended ? "The market season has ended." :
     "Grass grows back each day. Grain takes two game days and boosts feed from your store.");
+  const grainStage = ready ? 3 : !planted ? 0 : supplies.grainReady - state.day === 1 ? 2 : 1;
+  updatePlaceCanvas("fields",{ place:"fields", cut, grainStage, worker:Boolean(player.yard.worker),
+    staticKey:[cut,grainStage].join("/") });
 }
 
 function advanceDay() {
@@ -3714,6 +4173,97 @@ function miniAnimal(breed) {
   return '<span class="mini-animal" aria-hidden="true">' + animalArt(breed) + '</span>';
 }
 
+// Bring each playable location into 3D only when its panel comes into view.
+const placeCanvases = new Map();
+const placeHosts = { hut:"hut-viewport", ring:"ring-viewport", fields:"field-map", pens:"pens-viewport" };
+
+function activatePlaceCanvas(entry) {
+  if (!entry.wanted || !entry.inView || entry.attempted) return;
+  entry.attempted = true;
+  try {
+    entry.renderer = window.createBhaiYard(entry.canvas, {
+      compact: true,
+      ready() {
+        entry.host.dataset.sceneReady = "true";
+        entry.reset.hidden = false;
+        if (entry.name === "ring") $("animal-image").setAttribute("aria-hidden", "true");
+      },
+      fallback() {
+        delete entry.host.dataset.sceneReady;
+        entry.reset.hidden = true;
+        if (entry.name === "ring") $("animal-image").removeAttribute("aria-hidden");
+      }
+    });
+  } catch (error) {
+    console.warn("The " + entry.name + " scene is using its illustrated view:", error.message);
+  }
+  if (entry.renderer) {
+    entry.canvas.hidden = false;
+    entry.renderer.update(entry.snapshot);
+    entry.renderer.setVisible(true);
+  }
+}
+
+function updatePlaceCanvas(name, snapshot) {
+  if (typeof window.createBhaiYard !== "function") return;
+  let entry = placeCanvases.get(name);
+  if (!entry) {
+    entry = {
+      name, host:$(placeHosts[name]), canvas:$(name+"-canvas"), reset:$(name+"-reset"),
+      inView:typeof IntersectionObserver !== "function", wanted:true, attempted:false, snapshot
+    };
+    placeCanvases.set(name,entry);
+    if (typeof IntersectionObserver === "function") {
+      const observer = new IntersectionObserver(([event]) => {
+        entry.inView = event.isIntersecting;
+        activatePlaceCanvas(entry);
+        entry.renderer?.setVisible(entry.wanted && entry.inView);
+      });
+      observer.observe(entry.host);
+    }
+  }
+  entry.wanted = true;
+  entry.snapshot = snapshot;
+  if (!entry.renderer) activatePlaceCanvas(entry);
+  else {
+    entry.renderer.update(snapshot);
+    entry.renderer.setVisible(entry.inView);
+  }
+}
+
+function hidePlaceCanvas(name) {
+  const entry = placeCanvases.get(name);
+  if (!entry) return;
+  entry.wanted = false;
+  entry.renderer?.setVisible(false);
+}
+
+function animatePlace(name, action, details) {
+  placeCanvases.get(name)?.renderer?.react(action,details);
+}
+
+function updateAuctionScenes() {
+  const animal = lot();
+  updatePlaceCanvas("hut", {
+    place:"hut", stock:state.lots.filter(entry=>entry.status==="available").slice(0,8).map(entry=>entry.breed),
+    live:state.phase==="live", breed:state.phase==="live" ? animal.breed : null
+  });
+  updatePlaceCanvas("ring", {
+    place:"ring", breed:animal.breed, departed:state.phase==="sold" && Boolean(state.leader)
+  });
+}
+
+function updatePenScene(player, occupants) {
+  const capacity = shedCapacity(player);
+  const { level,roof,dirt,worker } = player.yard;
+  setText("pen-scene-count", occupants.length + " of " + capacity + " pens in use");
+  updatePlaceCanvas("pens", {
+    place:"pens", capacity, level, roof, dirt, worker:Boolean(worker),
+    staticKey:[capacity,level,roof,dirt].join("/"),
+    animals:occupants.map(holding=>({ id:holding.id, breed:holding.lot.breed, fed:holding.fedDay===state.day }))
+  });
+}
+
 function renderAreas() {
   const day = state.day;
   const untilEid = EID_DAY - day;
@@ -3740,7 +4290,16 @@ function renderAreas() {
   setText("auction-tab-label", state.phase === "finished" ? "Market Ledger" : state.phase === "sale" ? "Sale Yard" : "Auction Hut");
   $("area-clock").hidden = !((isFarm || isMap) && state.phase === "live");
   if (isFarm) renderFarm();
-  else liveYard?.setVisible(false);
+  else {
+    liveYard?.setVisible(false);
+    hidePlaceCanvas("fields");
+    hidePlaceCanvas("pens");
+  }
+  if (!isFarm && !isMap && !isMarket) updateAuctionScenes();
+  else {
+    hidePlaceCanvas("ring");
+    hidePlaceCanvas("hut");
+  }
 }
 
 function changeArea(area, scroll = false) {
@@ -3793,6 +4352,7 @@ function renderFarm() {
       two(pens.length + 1) + '</span></div><div class="pen-details"><p>Empty pen</p></div></li>');
   }
   $("farm-pens").innerHTML = pens.join("");
+  updatePenScene(player,pensInUse);
 }
 
 function renderCareOptions(holding, player, withSummary) {
@@ -3865,6 +4425,7 @@ function handleLivestockButton(button) {
       effect.textContent = action === "feed" ? "Fed · " + kg(holding.weight) : "Pen cleaned";
       pen.append(effect);
       animateAction(pen, "care-motion");
+      animatePlace("pens",action,{ animal:holding.id, duration:1100 });
     }
   }
 }
@@ -4618,6 +5179,10 @@ $("settle-body").addEventListener("click", event => {
   }
 });
 
+document.addEventListener("click", event => {
+  const reset = event.target.closest("[data-place-reset]");
+  if (reset) placeCanvases.get(reset.dataset.placeReset)?.renderer?.resetCamera();
+});
 document.addEventListener("keydown", event => {
   if (state.phase !== "live" || state.area !== "auction" || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
     event.target.matches("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]") ||
